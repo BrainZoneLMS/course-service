@@ -41,4 +41,8 @@ public class ResourceNotFoundException extends RuntimeException {
     public static ResourceNotFoundException draft(UUID draftId) {
         return new ResourceNotFoundException(CourseErrorCode.DRAFT_NOT_FOUND, "Không tìm thấy bản nháp với ID: " + draftId);
     }
+
+    public static ResourceNotFoundException attachment(UUID attachmentId) {
+        return new ResourceNotFoundException(CourseErrorCode.ATTACHMENT_NOT_FOUND, "Không tìm thấy tài liệu đính kèm với ID: " + attachmentId);
+    }
 }

@@ -1,6 +1,8 @@
 package vn.edu.lms.course.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import vn.edu.lms.course.domain.entity.Chapter;
 
@@ -34,4 +36,16 @@ public interface ChapterRepository extends JpaRepository<Chapter, UUID> {
      * Xóa toàn bộ chương mục của một khóa học.
      */
     void deleteByCourseId(UUID courseId);
+
+    /**
+     * Tính tổng thời lượng của các chương mục trong khóa học.
+     */
+    @Query("SELECT COALESCE(SUM(c.totalDurationSeconds), 0) FROM Chapter c WHERE c.courseId = :courseId")
+    int sumDurationByCourseId(@Param("courseId") UUID courseId);
+
+    /**
+     * Đếm tổng số bài học trong khóa học dựa theo các chương mục.
+     */
+    @Query("SELECT COUNT(l) FROM Lesson l WHERE l.chapterId IN (SELECT c.chapterId FROM Chapter c WHERE c.courseId = :courseId)")
+    long countLessonsByCourseId(@Param("courseId") UUID courseId);
 }

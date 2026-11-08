@@ -122,7 +122,7 @@ public class GlobalExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
         problem.setType(URI.create(BASE_ERROR_URI + "business-rule-violation"));
         problem.setTitle("Business Rule Violation");
-        problem.setProperty("errorCode", CourseErrorCode.BUSINESS_RULE_VIOLATION);
+        problem.setProperty("errorCode", ex.getErrorCode() != null ? ex.getErrorCode() : CourseErrorCode.BUSINESS_RULE_VIOLATION);
         problem.setProperty("ruleCode", ex.getRuleCode());
         attachCommonProperties(problem, request);
         return problem;

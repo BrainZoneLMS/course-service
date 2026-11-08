@@ -51,4 +51,10 @@ public interface LessonRepository extends JpaRepository<Lesson, UUID> {
      * Xóa các bài học thuộc một chương.
      */
     void deleteByChapterId(UUID chapterId);
+
+    /**
+     * Tính tổng thời lượng video của các bài học trong một chương mục.
+     */
+    @org.springframework.data.jpa.repository.Query("SELECT COALESCE(SUM(l.videoDurationSeconds), 0) FROM Lesson l WHERE l.chapterId = :chapterId")
+    int sumDurationByChapterId(@org.springframework.data.repository.query.Param("chapterId") UUID chapterId);
 }

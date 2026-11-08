@@ -1,0 +1,64 @@
+info:
+  name: 04-list-instructor-courses
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/instructor/courses?status=DRAFT"
+  headers:
+    - name: X-User-Roles
+      value: "ROLE_INSTRUCTOR"
+    - name: X-User-Id
+      value: "{{mock_instructor_id}}"
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: mock_instructor_id
+      value: "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+    - name: mock_other_instructor_id
+      value: "99999999-9999-9999-9999-999999999999"
+    - name: course_id
+      value: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+    - name: published_course_id
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: empty_course_id
+      value: "e0a80101-0000-0000-0000-000000000002"
+    - name: chapter_id
+      value: "8f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c"
+    - name: chapter_id_temp
+      value: "5c1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5f"
+    - name: lesson_id
+      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+    - name: lesson_id_reading
+      value: "6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e"
+    - name: attachment_id
+      value: "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6e"
+    - name: draft_id
+      value: "b1a2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c60"
+    - name: storage_key
+      value: "courses/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d/lessons/7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d/video.mp4"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Returns page of instructor courses", function() {
+        expect(res.body.content).to.be.an('array');
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-11: Lấy danh sách khóa học của giảng viên có phân trang và lọc theo trạng thái

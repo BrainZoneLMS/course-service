@@ -12,6 +12,11 @@ public class InvalidFileException extends RuntimeException {
 
     public InvalidFileException(String message) {
         super(message);
-        this.errorCode = "INVALID_FILE_TYPE";
+        this.errorCode = CourseErrorCode.INVALID_FILE_TYPE;
+    }
+
+    public InvalidFileException(String errorCode, String message) {
+        super(message);
+        this.errorCode = errorCode;
     }
 }

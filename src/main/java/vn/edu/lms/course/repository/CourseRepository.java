@@ -44,6 +44,11 @@ public interface CourseRepository extends JpaRepository<Course, UUID>, JpaSpecif
     Page<Course> findByInstructorIdAndDeletedAtIsNull(UUID instructorId, Pageable pageable);
 
     /**
+     * Lấy danh sách khóa học theo giảng viên và trạng thái có phân trang.
+     */
+    Page<Course> findByInstructorIdAndStatusAndDeletedAtIsNull(UUID instructorId, CourseStatus status, Pageable pageable);
+
+    /**
      * Lấy danh sách khóa học theo trạng thái (chưa xóa mềm).
      */
     List<Course> findByStatusAndDeletedAtIsNull(CourseStatus status);
