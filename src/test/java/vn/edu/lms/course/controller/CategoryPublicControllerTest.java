@@ -106,4 +106,18 @@ class CategoryPublicControllerTest {
                 .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.CATEGORY_NOT_FOUND))
                 .andExpect(jsonPath("$.instance").value("/api/v1/categories/" + nonExistentId));
     }
+
+    @Test
+    @DisplayName("API-03: Lỗi sai định dạng UUID đường dẫn trả về 400 Bad Request và VALIDATION_FAILED")
+    void getCategoryById_InvalidUuid_Returns400ProblemDetail() throws Exception {
+        mockMvc.perform(get("/api/v1/categories/{id}", "malformed-uuid-test")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.title").value("Validation Failed"))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.VALIDATION_FAILED))
+                .andExpect(jsonPath("$.detail").value("Tham số 'id' có giá trị không hợp lệ: 'malformed-uuid-test'"));
+    }
 }
+
