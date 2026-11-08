@@ -26,6 +26,10 @@ public class ResourceNotFoundException extends RuntimeException {
         return new ResourceNotFoundException(CourseErrorCode.COURSE_NOT_FOUND, "Không tìm thấy khóa học với ID: " + courseId);
     }
 
+    public static ResourceNotFoundException course(String idOrSlug) {
+        return new ResourceNotFoundException(CourseErrorCode.COURSE_NOT_FOUND, "Không tìm thấy khóa học với định danh: " + idOrSlug);
+    }
+
     public static ResourceNotFoundException chapter(UUID chapterId) {
         return new ResourceNotFoundException(CourseErrorCode.CHAPTER_NOT_FOUND, "Không tìm thấy chương mục với ID: " + chapterId);
     }

@@ -29,8 +29,19 @@ import vn.edu.lms.course.repository.ChapterRepository;
 import vn.edu.lms.course.repository.CourseRepository;
 import vn.edu.lms.course.repository.LessonRepository;
 import vn.edu.lms.course.repository.OutboxEventRepository;
+import vn.edu.lms.course.repository.specification.CourseSpecifications;
 import vn.edu.lms.course.service.CourseService;
+import vn.edu.lms.course.service.MinioStorageService;
+import vn.edu.lms.course.domain.entity.Category;
+import vn.edu.lms.course.domain.enums.CourseLevel;
+import vn.edu.lms.course.domain.enums.LessonType;
+import vn.edu.lms.course.domain.enums.VideoSourceType;
+import vn.edu.lms.course.dto.course.publicbrowse.*;
+import vn.edu.lms.course.exception.AccessDeniedException;
 import vn.edu.lms.course.util.SlugUtils;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -48,6 +59,7 @@ public class CourseServiceImpl implements CourseService {
     private final OutboxEventRepository outboxEventRepository;
     private final CourseMapper courseMapper;
     private final ObjectMapper objectMapper;
+    private final MinioStorageService minioStorageService;
 
     @Override
     @Transactional
@@ -319,6 +331,299 @@ public class CourseServiceImpl implements CourseService {
             candidateSlug = baseSlug + "-" + counter++;
         }
         return candidateSlug;
+    }
+
+    // =========================================================================
+    // MILESTONE 2: PUBLIC BROWSE & PREVIEW SUBSYSTEM (API-07 .. API-09)
+    // =========================================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<CoursePublicSummaryResponse> searchPublicCourses(
+            String keyword,
+            UUID categoryId,
+            CourseLevel level,
+            Boolean isFree,
+            Pageable pageable
+    ) {
+        log.info("Public search courses: keyword='{}', categoryId={}, level={}, isFree={}, page={}, size={}",
+                keyword, categoryId, level, isFree, pageable.getPageNumber(), pageable.getPageSize());
+
+        if (pageable.getPageNumber() < 0 || pageable.getPageSize() < 1) {
+            throw new IllegalArgumentException("Chỉ số trang và kích thước trang không hợp lệ.");
+        }
+
+        Pageable sanitizedPageable = sanitizePageable(pageable);
+
+        // Resolve hierarchical categories if categoryId is provided
+        Collection<UUID> categoryIds = null;
+        if (categoryId != null) {
+            categoryIds = resolveCategoryAndDescendantIds(categoryId);
+        }
+
+        Specification<Course> spec = CourseSpecifications.publicExplore(keyword, categoryIds, level, isFree);
+        Page<Course> coursePage = courseRepository.findAll(spec, sanitizedPageable);
+
+        if (coursePage.isEmpty()) {
+            return coursePage.map(c -> null);
+        }
+
+        // Batch resolve categories across the slice to eliminate N+1 queries
+        Set<UUID> resolvedCatIds = coursePage.getContent().stream()
+                .map(Course::getCategoryId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        Map<UUID, Category> categoryMap = resolvedCatIds.isEmpty() ? Map.of() :
+                categoryRepository.findAllById(resolvedCatIds).stream()
+                        .collect(Collectors.toMap(Category::getCategoryId, java.util.function.Function.identity()));
+
+        return coursePage.map(course -> mapToPublicSummaryResponse(course, categoryMap.get(course.getCategoryId())));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CoursePublicDetailResponse getPublicCourseDetail(String idOrSlug) {
+        if (idOrSlug == null || idOrSlug.isBlank()) {
+            throw ResourceNotFoundException.course("null");
+        }
+
+        String trimmed = idOrSlug.trim();
+        Optional<Course> courseOpt;
+
+        try {
+            UUID courseId = UUID.fromString(trimmed);
+            courseOpt = courseRepository.findByCourseIdAndDeletedAtIsNull(courseId);
+        } catch (IllegalArgumentException ex) {
+            courseOpt = courseRepository.findBySlugAndDeletedAtIsNull(trimmed);
+        }
+
+        Course course = courseOpt.orElseThrow(() -> ResourceNotFoundException.course(trimmed));
+
+        // Strict BR-COURSE-03 check: only PUBLISHED courses can be accessed publicly
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            log.warn("Access to non-published course rejected: id={}, status={}", course.getCourseId(), course.getStatus());
+            throw ResourceNotFoundException.course(trimmed);
+        }
+
+        CategorySummaryResponse categorySummary = null;
+        if (course.getCategoryId() != null) {
+            categorySummary = categoryRepository.findById(course.getCategoryId())
+                    .map(cat -> new CategorySummaryResponse(cat.getCategoryId(), cat.getName(), cat.getSlug()))
+                    .orElse(null);
+        }
+
+        // 2-query batch curriculum loading (1 for chapters, 1 for all lessons)
+        List<Chapter> chapters = chapterRepository.findByCourseIdOrderBySortOrderAsc(course.getCourseId());
+        Map<UUID, List<Lesson>> lessonMap = new HashMap<>();
+
+        if (!chapters.isEmpty()) {
+            List<UUID> chapterIds = chapters.stream().map(Chapter::getChapterId).toList();
+            List<Lesson> allLessons = lessonRepository.findByChapterIdInOrderBySortOrderAsc(chapterIds);
+            lessonMap = allLessons.stream().collect(Collectors.groupingBy(Lesson::getChapterId));
+        }
+
+        Map<UUID, List<Lesson>> finalLessonMap = lessonMap;
+        List<PublicChapterResponse> publicChapters = chapters.stream()
+                .map(chapter -> {
+                    List<Lesson> lessons = finalLessonMap.getOrDefault(chapter.getChapterId(), List.of());
+                    List<PublicLessonResponse> publicLessons = lessons.stream()
+                            .map(l -> new PublicLessonResponse(
+                                    l.getLessonId(),
+                                    l.getTitle(),
+                                    l.getLessonType(),
+                                    l.getSortOrder(),
+                                    l.getIsFreePreview(),
+                                    l.getLessonType() == LessonType.VIDEO
+                                            ? l.getVideoDurationSeconds()
+                                            : (l.getReadingEstimatedMinutes() != null ? l.getReadingEstimatedMinutes() * 60 : 0)
+                            ))
+                            .toList();
+
+                    return new PublicChapterResponse(
+                            chapter.getChapterId(),
+                            chapter.getTitle(),
+                            chapter.getDescription(),
+                            chapter.getSortOrder(),
+                            chapter.getTotalDurationSeconds(),
+                            publicLessons,
+                            Collections.emptyList() // Quizzes placeholder for Milestone 4 Feign integration
+                    );
+                })
+                .toList();
+
+        return new CoursePublicDetailResponse(
+                course.getCourseId(),
+                course.getTitle(),
+                course.getSlug(),
+                course.getShortDescription(),
+                course.getDescription(),
+                course.getThumbnailUrl(),
+                course.getTrailerVideoUrl(),
+                course.getPrice(),
+                course.getIsFree(),
+                course.getLevel(),
+                course.getLearningMode(),
+                course.getEstimatedDurationHours(),
+                course.getLanguage(),
+                readJsonList(course.getWhatYouWillLearn()),
+                readJsonList(course.getSkillsGained()),
+                readJsonList(course.getToolsUsed()),
+                readJsonList(course.getPrerequisites()),
+                course.getTotalChapters(),
+                course.getTotalLessons(),
+                course.getTotalDurationSeconds(),
+                course.getEnrolledCount(),
+                course.getRatingAvg(),
+                course.getRatingCount(),
+                course.getPublishedAt(),
+                course.getInstructorId(),
+                categorySummary,
+                publicChapters
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public LessonPreviewVideoResponse getPreviewLessonVideoUrl(String courseIdOrSlug, UUID lessonId) {
+        if (courseIdOrSlug == null || courseIdOrSlug.isBlank()) {
+            throw ResourceNotFoundException.course("null");
+        }
+        if (lessonId == null) {
+            throw ResourceNotFoundException.lesson(null);
+        }
+
+        String trimmed = courseIdOrSlug.trim();
+        Optional<Course> courseOpt;
+        try {
+            UUID courseId = UUID.fromString(trimmed);
+            courseOpt = courseRepository.findByCourseIdAndDeletedAtIsNull(courseId);
+        } catch (IllegalArgumentException ex) {
+            courseOpt = courseRepository.findBySlugAndDeletedAtIsNull(trimmed);
+        }
+
+        Course course = courseOpt.orElseThrow(() -> ResourceNotFoundException.course(trimmed));
+
+        // 1. Strictly verify course is PUBLISHED (BR-COURSE-03)
+        if (course.getStatus() != CourseStatus.PUBLISHED) {
+            throw ResourceNotFoundException.course(trimmed);
+        }
+
+        // 2. Resolve lesson
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> ResourceNotFoundException.lesson(lessonId));
+
+        // 3. Verify chapter and course ownership
+        Chapter chapter = chapterRepository.findById(lesson.getChapterId())
+                .orElseThrow(() -> ResourceNotFoundException.lesson(lessonId));
+
+        if (!chapter.getCourseId().equals(course.getCourseId())) {
+            throw ResourceNotFoundException.lesson(lessonId);
+        }
+
+        // 4. Verify media format (HTTP 400)
+        if (lesson.getLessonType() != LessonType.VIDEO) {
+            throw new IllegalArgumentException("Bài học này không phải định dạng video hoặc chưa sẵn sàng để phát.");
+        }
+
+        if (lesson.getVideoUrl() == null || lesson.getVideoUrl().isBlank()) {
+            throw new IllegalArgumentException("Bài học video chưa sẵn sàng để phát.");
+        }
+
+        // 5. Verify free preview eligibility (HTTP 403)
+        if (!Boolean.TRUE.equals(lesson.getIsFreePreview())) {
+            throw new AccessDeniedException(
+                    CourseErrorCode.LESSON_NOT_FREE_PREVIEW,
+                    "Bài học này không hỗ trợ học thử miễn phí (Free Preview). Vui lòng ghi danh khóa học để truy cập nội dung."
+            );
+        }
+
+        // 6. Generate Pre-signed streaming URL per BR-STREAM-01
+        String streamingUrl;
+        Long expiresInSeconds;
+        if (lesson.getVideoSourceType() == VideoSourceType.YOUTUBE) {
+            streamingUrl = lesson.getVideoUrl();
+            expiresInSeconds = null;
+        } else {
+            streamingUrl = minioStorageService.generateVideoStreamingUrl(lesson.getVideoUrl());
+            expiresInSeconds = (long) MinioStorageService.DEFAULT_VIDEO_TTL_MINUTES * 60L; // 1200 seconds
+        }
+
+        return new LessonPreviewVideoResponse(
+                lesson.getLessonId(),
+                streamingUrl,
+                lesson.getVideoSourceType() != null ? lesson.getVideoSourceType() : VideoSourceType.MINIO,
+                expiresInSeconds,
+                lesson.getVideoDurationSeconds()
+        );
+    }
+
+    private Set<UUID> resolveCategoryAndDescendantIds(UUID rootCategoryId) {
+        Set<UUID> result = new HashSet<>();
+        result.add(rootCategoryId);
+        List<Category> children = categoryRepository.findByParentId(rootCategoryId);
+        for (Category child : children) {
+            result.add(child.getCategoryId());
+            List<Category> grandChildren = categoryRepository.findByParentId(child.getCategoryId());
+            for (Category gc : grandChildren) {
+                result.add(gc.getCategoryId());
+            }
+        }
+        return result;
+    }
+
+    private Pageable sanitizePageable(Pageable pageable) {
+        if (pageable == null || pageable.getSort().isUnsorted()) {
+            return PageRequest.of(
+                    pageable != null ? pageable.getPageNumber() : 0,
+                    pageable != null ? pageable.getPageSize() : 10,
+                    Sort.by(Sort.Direction.DESC, "createdAt")
+            );
+        }
+
+        List<Sort.Order> mappedOrders = new ArrayList<>();
+        for (Sort.Order order : pageable.getSort()) {
+            String prop = order.getProperty();
+            if ("rating".equalsIgnoreCase(prop)) {
+                prop = "ratingAvg";
+            } else if ("popular".equalsIgnoreCase(prop)) {
+                prop = "enrolledCount";
+            } else if ("id".equalsIgnoreCase(prop)) {
+                prop = "courseId";
+            }
+            mappedOrders.add(new Sort.Order(order.getDirection(), prop));
+        }
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(mappedOrders));
+    }
+
+    private CoursePublicSummaryResponse mapToPublicSummaryResponse(Course course, Category category) {
+        CategorySummaryResponse catSummary = category != null
+                ? new CategorySummaryResponse(category.getCategoryId(), category.getName(), category.getSlug())
+                : (course.getCategoryId() != null
+                    ? new CategorySummaryResponse(course.getCategoryId(), "Chưa phân loại", "uncategorized")
+                    : null);
+
+        InstructorSummaryResponse instructorSummary = new InstructorSummaryResponse(
+                course.getInstructorId(),
+                "Giảng viên",
+                null
+        );
+
+        return new CoursePublicSummaryResponse(
+                course.getCourseId(),
+                course.getTitle(),
+                course.getSlug(),
+                course.getShortDescription(),
+                course.getThumbnailUrl(),
+                course.getPrice(),
+                course.getPrice(),
+                course.getIsFree(),
+                course.getLevel(),
+                course.getRatingAvg(),
+                course.getRatingCount(),
+                instructorSummary,
+                catSummary
+        );
     }
 }
 

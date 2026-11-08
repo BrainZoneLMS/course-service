@@ -19,6 +19,8 @@ public final class CourseErrorCode {
     // Permission & Ownership Errors (HTTP 403)
     public static final String NOT_COURSE_OWNER = "NOT_COURSE_OWNER";
     public static final String ACCESS_DENIED = "ACCESS_DENIED";
+    public static final String LESSON_NOT_FREE_PREVIEW = "LESSON_NOT_FREE_PREVIEW";
+    public static final String LESSON_NOT_PREVIEWABLE = "LESSON_NOT_PREVIEWABLE";
 
     // Conflict & Concurrency Errors (HTTP 409)
     public static final String SHADOW_DRAFT_ALREADY_EXISTS = "SHADOW_DRAFT_ALREADY_EXISTS";

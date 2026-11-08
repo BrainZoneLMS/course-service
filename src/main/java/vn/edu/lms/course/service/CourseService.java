@@ -2,7 +2,11 @@ package vn.edu.lms.course.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import vn.edu.lms.course.domain.enums.CourseLevel;
 import vn.edu.lms.course.domain.enums.CourseStatus;
+import vn.edu.lms.course.dto.course.publicbrowse.CoursePublicDetailResponse;
+import vn.edu.lms.course.dto.course.publicbrowse.CoursePublicSummaryResponse;
+import vn.edu.lms.course.dto.course.publicbrowse.LessonPreviewVideoResponse;
 import vn.edu.lms.course.dto.instructor.course.*;
 
 import java.util.UUID;
@@ -33,4 +37,55 @@ public interface CourseService {
      * API-27: Nộp duyệt khóa học (thực thi BR-COURSE-01 & BR-COURSE-02, ghi Outbox Event).
      */
     CourseSubmitReviewResponse submitForReview(UUID courseId, UUID instructorId);
+
+    /**
+     * API-07: Khám phá & tìm kiếm khóa học công khai có phân trang, bộ lọc và sắp xếp.
+     * Thực thi nghiêm ngặt BR-COURSE-03 (chỉ hiển thị khóa học PUBLISHED và chưa xóa mềm).
+     */
+    Page<CoursePublicSummaryResponse> searchPublicCourses(
+            String keyword,
+            UUID categoryId,
+            CourseLevel level,
+            Boolean isFree,
+            Pageable pageable
+    );
+
+    default Page<CoursePublicSummaryResponse> searchCourses(
+            String keyword,
+            UUID categoryId,
+            CourseLevel level,
+            Boolean isFree,
+            Pageable pageable
+    ) {
+        return searchPublicCourses(keyword, categoryId, level, isFree, pageable);
+    }
+
+    default Page<CoursePublicSummaryResponse> exploreCourses(
+            String keyword,
+            UUID categoryId,
+            CourseLevel level,
+            Boolean isFree,
+            Pageable pageable
+    ) {
+        return searchPublicCourses(keyword, categoryId, level, isFree, pageable);
+    }
+
+    /**
+     * API-08: Lấy chi tiết khóa học công khai theo UUID hoặc SEO slug.
+     * Thực thi BR-COURSE-03 và chống rò rỉ URL video/nội dung trả phí.
+     */
+    CoursePublicDetailResponse getPublicCourseDetail(String idOrSlug);
+
+    /**
+     * API-09: Lấy link xem video học thử miễn phí (Free Preview) có thời hạn per BR-STREAM-01.
+     */
+    LessonPreviewVideoResponse getPreviewLessonVideoUrl(String courseIdOrSlug, UUID lessonId);
+
+    default LessonPreviewVideoResponse getPreviewLessonVideo(String courseIdOrSlug, UUID lessonId) {
+        return getPreviewLessonVideoUrl(courseIdOrSlug, lessonId);
+    }
+
+    default LessonPreviewVideoResponse getFreePreviewLessonVideoUrl(UUID courseId, UUID lessonId) {
+        return getPreviewLessonVideoUrl(courseId.toString(), lessonId);
+    }
 }

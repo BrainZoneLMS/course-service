@@ -1,0 +1,41 @@
+info:
+  name: 04-search-by-keyword
+  type: http
+  seq: 4
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/courses?q=Microservices"
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Search results match keyword in title or headline", function() {
+        if (res.body.content && res.body.content.length > 0) {
+          res.body.content.forEach(function(item) {
+            var text = ((item.title || "") + " " + (item.headline || "") + " " + (item.shortDescription || "")).toLowerCase();
+            expect(text).to.include("microservices");
+          });
+        }
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-07 Search: Tìm Kiếm Theo Từ Khóa (Search By Keyword)
+  - Endpoint: `GET /api/v1/courses?q=Microservices`
+  - Tìm kiếm toàn văn hoặc trigram trên tiêu đề (`title`) và mô tả ngắn (`short_description`).

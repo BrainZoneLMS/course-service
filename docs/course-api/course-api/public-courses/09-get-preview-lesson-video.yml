@@ -1,0 +1,50 @@
+info:
+  name: 09-get-preview-lesson-video
+  type: http
+  seq: 9
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/courses/{{published_course_id}}/preview-lessons/{{preview_lesson_id}}"
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: published_course_id
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: preview_lesson_id
+      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Response contains pre-signed streaming URL and metadata", function() {
+        var lid = res.body.lessonId || res.body.id;
+        expect(lid).to.equal(bru.getVar("preview_lesson_id"));
+        expect(res.body).to.have.property('videoUrl');
+        expect(res.body.videoUrl).to.be.a('string');
+        expect(res.body.videoUrl).to.match(/^https?:\/\//);
+      });
+      test("Pre-signed URL has valid expiration TTL (BR-STREAM-01)", function() {
+        expect(res.body).to.have.property('expiresInSeconds');
+        expect(res.body.expiresInSeconds).to.be.above(0);
+        expect(res.body.expiresInSeconds).to.be.at.most(1800);
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-09 Happy Path: Lấy Pre-signed URL Video Học Thử (Get Free Preview Lesson Video URL)
+  - Endpoint: `GET /api/v1/courses/{courseId}/preview-lessons/{lessonId}`
+  - Bất biến BR-STREAM-01: Sinh Pre-signed GET URL ngắn hạn (TTL 20 phút = 1200 giây) từ MinIO S3 SDK.
+  - Tuyệt đối không trả về raw S3 URL hoặc để lộ credentials.

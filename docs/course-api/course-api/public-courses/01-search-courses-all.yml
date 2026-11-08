@@ -1,0 +1,73 @@
+info:
+  name: 01-search-courses-all
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/courses"
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: category_id
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: published_course_id
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: published_course_slug
+      value: "lap-trinh-microservices-toan-dien-voi-spring-boot-4-java-21"
+    - name: preview_lesson_id
+      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+    - name: locked_lesson_id
+      value: "6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Response contains Spring Data Page structure", function() {
+        expect(res.body).to.have.property('content');
+        expect(res.body.content).to.be.an('array');
+        expect(res.body).to.have.property('totalElements');
+        expect(res.body).to.have.property('totalPages');
+        expect(res.body).to.have.property('size');
+        expect(res.body).to.have.property('number');
+      });
+      test("All returned courses are published and have valid public fields", function() {
+        res.body.content.forEach(function(item) {
+          expect(item).to.have.property('id');
+          expect(item).to.have.property('title');
+          expect(item).to.have.property('slug');
+          expect(item).to.have.property('price');
+          expect(item).to.have.property('level');
+        });
+      });
+      if (res.body && res.body.content && res.body.content.length > 0) {
+        var first = res.body.content[0];
+        if (first.id) {
+          bru.setVar("published_course_id", first.id);
+          if (typeof bru.setEnvVar === "function") bru.setEnvVar("published_course_id", first.id);
+        }
+        if (first.slug) {
+          bru.setVar("published_course_slug", first.slug);
+          if (typeof bru.setEnvVar === "function") bru.setEnvVar("published_course_slug", first.slug);
+        }
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-07 Happy Path: Khám Phá Danh Mục Khóa Học Mặc Định (Search Courses All)
+  - Endpoint: `GET /api/v1/courses`
+  - Quyền hạn: Public (Không yêu cầu xác thực).
+  - Trả về danh sách phân trang các khóa học đang ở trạng thái `PUBLISHED`.
+  - Tự động trích xuất `published_course_id` và `published_course_slug` vào runtime variables.

@@ -263,6 +263,28 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Xử lý lỗi đối số không hợp lệ hoặc vi phạm ràng buộc validation (HTTP 400 Bad Request).
+     */
+    @ExceptionHandler({
+            IllegalArgumentException.class,
+            jakarta.validation.ConstraintViolationException.class,
+            org.springframework.web.method.annotation.HandlerMethodValidationException.class
+    })
+    public ProblemDetail handleIllegalArgumentAndValidation(Exception ex, HttpServletRequest request) {
+        log.warn("Validation or bad argument on path {}: {}", request.getRequestURI(), ex.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                ex.getMessage() != null ? ex.getMessage() : "Dữ liệu yêu cầu không hợp lệ"
+        );
+        problem.setType(URI.create(BASE_ERROR_URI + "bad-request"));
+        problem.setTitle("Validation Failed");
+        problem.setProperty("errorCode", CourseErrorCode.VALIDATION_FAILED);
+        problem.setProperty("errorDetail", ex.getMessage());
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
      * Xử lý tất cả các ngoại lệ hệ thống không mong muốn khác (HTTP 500 Internal Server Error).
      */
     @ExceptionHandler(Exception.class)
