@@ -4,6 +4,7 @@ import jakarta.persistence.OptimisticLockException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -279,6 +280,30 @@ public class GlobalExceptionHandler {
         problem.setType(URI.create(BASE_ERROR_URI + "bad-request"));
         problem.setTitle("Validation Failed");
         problem.setProperty("errorCode", CourseErrorCode.VALIDATION_FAILED);
+        problem.setProperty("errorDetail", ex.getMessage());
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
+     * Xử lý lỗi thuộc tính sắp xếp hoặc truy vấn không tồn tại trong thực thể dữ liệu (HTTP 400 Bad Request).
+     * Ngăn chặn ngoại lệ PropertyReferenceException của Spring Data JPA làm rò rỉ mã lỗi HTTP 500 ra phía client.
+     */
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail handlePropertyReferenceException(
+            PropertyReferenceException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Invalid sort property '{}' on path {}: {}",
+                ex.getPropertyName(), request.getRequestURI(), ex.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                String.format("Thuộc tính sắp xếp '%s' không hợp lệ hoặc không tồn tại.", ex.getPropertyName())
+        );
+        problem.setType(URI.create(BASE_ERROR_URI + "bad-request"));
+        problem.setTitle("Validation Failed");
+        problem.setProperty("errorCode", CourseErrorCode.VALIDATION_FAILED);
+        problem.setProperty("invalidProperty", ex.getPropertyName());
         problem.setProperty("errorDetail", ex.getMessage());
         attachCommonProperties(problem, request);
         return problem;

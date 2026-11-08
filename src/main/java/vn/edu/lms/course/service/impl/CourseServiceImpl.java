@@ -572,28 +572,56 @@ public class CourseServiceImpl implements CourseService {
         return result;
     }
 
+    private static final int DEFAULT_PAGE_SIZE = 10;
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private static final Map<String, String> SORT_PROPERTY_MAP = Map.ofEntries(
+            Map.entry("createdat", "createdAt"),
+            Map.entry("created_at", "createdAt"),
+            Map.entry("updatedat", "updatedAt"),
+            Map.entry("updated_at", "updatedAt"),
+            Map.entry("publishedat", "publishedAt"),
+            Map.entry("published_at", "publishedAt"),
+            Map.entry("price", "price"),
+            Map.entry("ratingavg", "ratingAvg"),
+            Map.entry("rating_avg", "ratingAvg"),
+            Map.entry("rating", "ratingAvg"),
+            Map.entry("enrolledcount", "enrolledCount"),
+            Map.entry("enrolled_count", "enrolledCount"),
+            Map.entry("popular", "enrolledCount"),
+            Map.entry("title", "title"),
+            Map.entry("courseid", "courseId"),
+            Map.entry("course_id", "courseId"),
+            Map.entry("id", "courseId")
+    );
+
     private Pageable sanitizePageable(Pageable pageable) {
+        int pageNumber = Math.max(0, pageable != null ? pageable.getPageNumber() : 0);
+        int pageSize = Math.min(Math.max(1, pageable != null ? pageable.getPageSize() : DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE);
+
         if (pageable == null || pageable.getSort().isUnsorted()) {
-            return PageRequest.of(
-                    pageable != null ? pageable.getPageNumber() : 0,
-                    pageable != null ? pageable.getPageSize() : 10,
-                    Sort.by(Sort.Direction.DESC, "createdAt")
-            );
+            return PageRequest.of(pageNumber, pageSize, Sort.by(Sort.Direction.DESC, "createdAt"));
         }
 
         List<Sort.Order> mappedOrders = new ArrayList<>();
         for (Sort.Order order : pageable.getSort()) {
-            String prop = order.getProperty();
-            if ("rating".equalsIgnoreCase(prop)) {
-                prop = "ratingAvg";
-            } else if ("popular".equalsIgnoreCase(prop)) {
-                prop = "enrolledCount";
-            } else if ("id".equalsIgnoreCase(prop)) {
-                prop = "courseId";
+            String rawProp = order.getProperty();
+            if (rawProp == null || rawProp.isBlank()) {
+                continue;
             }
-            mappedOrders.add(new Sort.Order(order.getDirection(), prop));
+            String normalized = rawProp.trim().toLowerCase();
+            String canonicalProp = SORT_PROPERTY_MAP.get(normalized);
+            if (canonicalProp == null) {
+                throw new IllegalArgumentException("Thuộc tính sắp xếp không hợp lệ: '" + rawProp + "'");
+            }
+            mappedOrders.add(new Sort.Order(order.getDirection(), canonicalProp));
         }
-        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by(mappedOrders));
+
+        Sort sort = mappedOrders.isEmpty()
+                ? Sort.by(Sort.Direction.DESC, "createdAt")
+                : Sort.by(mappedOrders);
+
+        return PageRequest.of(pageNumber, pageSize, sort);
     }
 
     private CoursePublicSummaryResponse mapToPublicSummaryResponse(Course course, Category category) {

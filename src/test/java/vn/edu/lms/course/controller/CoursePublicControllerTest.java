@@ -241,6 +241,118 @@ class CoursePublicControllerTest {
                             .accept(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk());
         }
+
+        @Test
+        @DisplayName("TC-PUB-SORT-01: Thuộc tính sắp xếp không hợp lệ (?sort=nonExistentField,desc) trả về HTTP 400 ProblemDetail, không bao giờ trả về 500")
+        void searchCourses_InvalidSortProperty_Returns400ProblemDetail_Never500() throws Exception {
+            mockMvc.perform(get("/api/v1/courses")
+                            .param("sort", "nonExistentField,desc")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(result -> org.junit.jupiter.api.Assertions.assertNotEquals(500, result.getResponse().getStatus()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(header().string("Content-Type", "application/problem+json"))
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.title").value("Validation Failed"))
+                    .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.VALIDATION_FAILED))
+                    .andExpect(jsonPath("$.detail", notNullValue()));
+        }
+
+        @Test
+        @DisplayName("TC-PUB-SORT-02: Thuộc tính nội bộ không nằm trong whitelist (?sort=deletedAt,asc) bị từ chối với HTTP 400")
+        void searchCourses_RestrictedPropertySort_Returns400ProblemDetail() throws Exception {
+            mockMvc.perform(get("/api/v1/courses")
+                            .param("sort", "deletedAt,asc")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.VALIDATION_FAILED));
+        }
+
+        @Test
+        @DisplayName("TC-PUB-SORT-03: Hướng sắp xếp không hợp lệ (?sort=createdAt,invalidDir) trả về HTTP 400")
+        void searchCourses_InvalidSortDirection_Returns400ProblemDetail() throws Exception {
+            mockMvc.perform(get("/api/v1/courses")
+                            .param("sort", "createdAt,invalidDir")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.VALIDATION_FAILED));
+        }
+
+        @Test
+        @DisplayName("TC-PUB-SORT-04: Sắp xếp theo các bí danh hợp lệ ('popular,desc', 'rating,desc', 'id,asc', 'price,asc') và không phân biệt hoa thường trả về 200 OK")
+        void searchCourses_SortAliases_Returns200Ok() throws Exception {
+            mockMvc.perform(get("/api/v1/courses").param("sort", "popular,desc"))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/v1/courses").param("sort", "id,asc"))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/v1/courses").param("sort", "price,asc"))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/v1/courses").param("sort", "RATING,DESC"))
+                    .andExpect(status().isOk());
+
+            mockMvc.perform(get("/api/v1/courses").param("sort", "PoPuLaR,Asc"))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("TC-PUB-SORT-05: Sắp xếp theo thứ tự hành vi nhiều khóa học (rating và popular)")
+        void searchCourses_BehavioralOrderingMultiItem() throws Exception {
+            Course highPopularity = courseRepository.save(Course.builder()
+                    .instructorId(UUID.randomUUID())
+                    .categoryId(testCategory.getCategoryId())
+                    .title("Khóa học phổ biến nhất")
+                    .slug("khoa-hoc-pho-bien-nhat-" + UUID.randomUUID())
+                    .shortDescription("Rất nhiều học viên tham gia")
+                    .price(BigDecimal.valueOf(199000))
+                    .isFree(false)
+                    .level(CourseLevel.BEGINNER)
+                    .status(CourseStatus.PUBLISHED)
+                    .publishedAt(OffsetDateTime.now())
+                    .ratingAvg(BigDecimal.valueOf(4.10))
+                    .ratingCount(500)
+                    .enrolledCount(5000)
+                    .build());
+
+            // publishedCourse has ratingAvg=4.85, enrolledCount=350
+            // highPopularity has ratingAvg=4.10, enrolledCount=5000
+
+            // Sort by rating desc -> publishedCourse first
+            mockMvc.perform(get("/api/v1/courses").param("sort", "rating,desc"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].id").value(publishedCourse.getCourseId().toString()));
+
+            // Sort by popular desc -> highPopularity first
+            mockMvc.perform(get("/api/v1/courses").param("sort", "popular,desc"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].id").value(highPopularity.getCourseId().toString()));
+        }
+
+        @Test
+        @DisplayName("TC-PUB-PAGE-01: Kích thước trang vượt quá 100 (?size=9999) được tự động giới hạn về 100")
+        void searchCourses_OversizedPageSize_ClampedTo100() throws Exception {
+            mockMvc.perform(get("/api/v1/courses")
+                            .param("page", "0")
+                            .param("size", "9999")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.size").value(100));
+        }
+
+        @Test
+        @DisplayName("TC-PUB-PAGE-02: Giá trị biên hợp lệ kích thước trang (size=1 và size=100)")
+        void searchCourses_PageSizeBoundaries_Returns200Ok() throws Exception {
+            mockMvc.perform(get("/api/v1/courses").param("size", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.size").value(1));
+
+            mockMvc.perform(get("/api/v1/courses").param("size", "100"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.size").value(100));
+        }
     }
 
     // =========================================================================

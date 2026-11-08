@@ -66,6 +66,15 @@ class GlobalExceptionHandlerTest {
         public void triggerStorageError() {
             throw new StorageException("Lỗi kết nối MinIO");
         }
+
+        @GetMapping("/test/property-reference")
+        public void triggerPropertyReference() {
+            throw new org.springframework.data.mapping.PropertyReferenceException(
+                    "fakeProp",
+                    org.springframework.data.util.TypeInformation.of(String.class),
+                    java.util.List.of()
+            );
+        }
     }
 
     @Test
@@ -146,5 +155,17 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.title").value("Storage Error"))
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.STORAGE_ERROR));
+    }
+
+    @Test
+    @DisplayName("Bắt PropertyReferenceException trả về HTTP 400 Bad Request và ProblemDetail chuẩn")
+    void handlePropertyReferenceException_ReturnsProblemDetail() throws Exception {
+        mockMvc.perform(get("/test/property-reference")
+                        .accept(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.title").value("Validation Failed"))
+                .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.VALIDATION_FAILED))
+                .andExpect(jsonPath("$.invalidProperty").value("fakeProp"));
     }
 }

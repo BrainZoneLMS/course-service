@@ -42,6 +42,7 @@ public final class CourseErrorCode {
     public static final String INVALID_FILE_TYPE = "INVALID_FILE_TYPE";
     public static final String FILE_SIZE_EXCEEDED = "FILE_SIZE_EXCEEDED";
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
+    public static final String INVALID_SORT_PROPERTY = "INVALID_SORT_PROPERTY";
 
     // Internal & Storage Errors (HTTP 500)
     public static final String STORAGE_ERROR = "STORAGE_ERROR";

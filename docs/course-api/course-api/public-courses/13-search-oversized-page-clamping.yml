@@ -1,0 +1,36 @@
+info:
+  name: 13-search-oversized-page-clamping
+  type: http
+  seq: 13
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/courses?page=0&size=9999"
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Page size is clamped to MAX_PAGE_SIZE (100)", function() {
+        expect(res.body.size).to.equal(100);
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-07 Test: Giới Hạn Kích Thước Trang Quá Lớn (Oversized Page Size Clamping)
+  - Endpoint: `GET /api/v1/courses?page=0&size=9999`
+  - Đảm bảo hệ thống tự động chặn đứng nguy cơ cạn kiệt bộ nhớ (DoS) bằng cách giới hạn kích thước trang về tối đa 100 phần tử.
