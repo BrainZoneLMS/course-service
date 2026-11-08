@@ -5,9 +5,33 @@ import org.springframework.stereotype.Repository;
 import vn.edu.lms.course.domain.entity.Chapter;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * Repository quản lý Chương mục đề cương cấp 1 (Chapters).
+ */
 @Repository
 public interface ChapterRepository extends JpaRepository<Chapter, UUID> {
+
+    /**
+     * Lấy danh sách chương theo khóa học sắp xếp theo sortOrder.
+     * Tận dụng Index: idx_chapters_course_sort (course_id, sort_order)
+     */
     List<Chapter> findByCourseIdOrderBySortOrderAsc(UUID courseId);
+
+    /**
+     * Đếm số lượng chương mục thuộc khóa học (phục vụ BR-COURSE-01).
+     */
+    long countByCourseId(UUID courseId);
+
+    /**
+     * Lấy chương có sortOrder lớn nhất để tự tính thứ tự cho chương mới.
+     */
+    Optional<Chapter> findTopByCourseIdOrderBySortOrderDesc(UUID courseId);
+
+    /**
+     * Xóa toàn bộ chương mục của một khóa học.
+     */
+    void deleteByCourseId(UUID courseId);
 }
