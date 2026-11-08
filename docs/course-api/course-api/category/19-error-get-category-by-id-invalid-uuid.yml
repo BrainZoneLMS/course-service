@@ -1,0 +1,43 @@
+info:
+  name: 19-error-get-category-by-id-invalid-uuid
+  type: http
+  seq: 19
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/categories/malformed-uuid-test"
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 400 Bad Request", function() {
+        expect(res.status).to.equal(400);
+      });
+      test("RFC 7807 problem details contains VALIDATION_FAILED", function() {
+        expect(res.body.errorCode).to.equal("VALIDATION_FAILED");
+        expect(res.body.title).to.equal("Validation Failed");
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-03 Bad Path: Sai Định Dạng UUID Đường Dẫn (Invalid UUID Path Variable)
+  - Endpoint truyền chuỗi `malformed-uuid-test` không hợp lệ kiểu UUID trên Path Variable.
+  - Hệ thống bắt ngoại lệ TypeMismatch và trả về HTTP 400 Bad Request với `errorCode: VALIDATION_FAILED`.

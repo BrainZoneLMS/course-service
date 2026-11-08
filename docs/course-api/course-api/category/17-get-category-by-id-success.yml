@@ -1,0 +1,51 @@
+info:
+  name: 17-get-category-by-id-success
+  type: http
+  seq: 17
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/categories/{{id_it_category_lv1}}"
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Returned category matches requested ID and metadata", function() {
+        expect(res.body.categoryId).to.equal(bru.getVar("id_it_category_lv1"));
+        expect(res.body.name).to.include("Công Nghệ Thông Tin");
+        expect(res.body.slug).to.include("cong-nghe-thong-tin");
+        expect(res.body.parentId).to.be.null;
+        expect(res.body.isActive).to.be.true;
+      });
+      test("Timestamps are present", function() {
+        expect(res.body.createdAt).to.not.be.null;
+        expect(res.body.updatedAt).to.not.be.null;
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-03 Happy Path: Lấy Chi Tiết Danh Mục Theo ID (Get Category By ID Success)
+  - Endpoint: `GET /api/v1/categories/{id}`
+  - Không yêu cầu quyền hạn (Public API).
+  - Trả về thông tin đầy đủ của danh mục cấp 1: `categoryId`, `name`, `slug`, `sortOrder`, `isActive`, timestamps.

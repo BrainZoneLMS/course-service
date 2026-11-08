@@ -1,0 +1,55 @@
+info:
+  name: 10-error-blank-name
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{base_url}}/api/v1/admin/categories"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-User-Roles
+      value: ROLE_ADMIN
+    - name: X-User-Id
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+  body:
+    type: json
+    data: |
+      {
+        "name": "   ",
+        "parentId": null,
+        "description": "Kiểm thử lỗi validation khi tên danh mục rỗng"
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 400 Bad Request", function() {
+        expect(res.status).to.equal(400);
+      });
+      test("Error detail specifies name validation failure", function() {
+        expect(res.body.errorCode).to.equal("VALIDATION_FAILED");
+        expect(res.body.errors.name).to.equal("Tên danh mục không được để trống");
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-01 Bad Path: Tên Danh Mục Rỗng (Validation Failed)
+  - `name` chỉ chứa khoảng trắng.
+  - Bean Validation `@NotBlank` chặn và trả về HTTP 400 kèm chi tiết `errors.name`.

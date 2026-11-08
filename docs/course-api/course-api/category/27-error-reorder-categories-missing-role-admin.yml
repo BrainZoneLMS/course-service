@@ -1,0 +1,54 @@
+info:
+  name: 27-error-reorder-categories-missing-role-admin
+  type: http
+  seq: 27
+
+http:
+  method: PUT
+  url: "{{base_url}}/api/v1/admin/categories/reorder"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-User-Roles
+      value: ROLE_INSTRUCTOR
+    - name: X-User-Id
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+  body:
+    type: json
+    data: |
+      {
+        "orderedCategoryIds": [
+          "{{id_it_category_lv1}}"
+        ]
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 403 Forbidden", function() {
+        expect(res.status).to.equal(403);
+      });
+      test("RFC 7807 problem details contains ACCESS_DENIED", function() {
+        expect(res.body.errorCode).to.equal("ACCESS_DENIED");
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-06 Bad Path: Giảng Viên Không Đủ Quyền Sắp Xếp (Forbidden Access)
+  - `X-User-Roles` là `ROLE_INSTRUCTOR` (không có `ROLE_ADMIN`).
+  - Hệ thống bảo mật chặn với HTTP 403 Forbidden `ACCESS_DENIED`.

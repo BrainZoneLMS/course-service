@@ -55,11 +55,39 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Xử lý lỗi không đủ quyền hạn truy cập (HTTP 403 Forbidden).
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        log.warn("Access denied: {} | Path: {}", ex.getMessage(), request.getRequestURI());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
+        problem.setType(URI.create(BASE_ERROR_URI + "forbidden"));
+        problem.setTitle("Forbidden");
+        problem.setProperty("errorCode", ex.getErrorCode());
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
      * Xử lý lỗi trùng lặp bản nháp song song (HTTP 409 Conflict - BR-COURSE-04).
      */
     @ExceptionHandler(ShadowDraftAlreadyExistsException.class)
     public ProblemDetail handleShadowDraftAlreadyExists(ShadowDraftAlreadyExistsException ex, HttpServletRequest request) {
         log.warn("Shadow draft conflict: {} | Path: {}", ex.getMessage(), request.getRequestURI());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setType(URI.create(BASE_ERROR_URI + "conflict"));
+        problem.setTitle("Conflict");
+        problem.setProperty("errorCode", ex.getErrorCode());
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
+     * Xử lý lỗi xung đột dữ liệu tài nguyên (HTTP 409 Conflict - ví dụ: CATEGORY_IN_USE).
+     */
+    @ExceptionHandler(ConflictException.class)
+    public ProblemDetail handleConflictException(ConflictException ex, HttpServletRequest request) {
+        log.warn("Resource conflict: {} | Path: {}", ex.getMessage(), request.getRequestURI());
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
         problem.setType(URI.create(BASE_ERROR_URI + "conflict"));
         problem.setTitle("Conflict");
@@ -148,6 +176,88 @@ public class GlobalExceptionHandler {
         }
         problem.setProperty("errors", fieldErrors);
 
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
+     * Xử lý lỗi không tìm thấy endpoint hoặc tài nguyên tĩnh (HTTP 404 Not Found).
+     */
+    @ExceptionHandler(org.springframework.web.servlet.resource.NoResourceFoundException.class)
+    public ProblemDetail handleNoResourceFound(org.springframework.web.servlet.resource.NoResourceFoundException ex, HttpServletRequest request) {
+        log.warn("No route or static resource found: {} | Path: {}", ex.getMessage(), request.getRequestURI());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Không tìm thấy endpoint hoặc tài nguyên: " + request.getRequestURI());
+        problem.setType(URI.create(BASE_ERROR_URI + "not-found"));
+        problem.setTitle("Endpoint Not Found");
+        problem.setProperty("errorCode", CourseErrorCode.RESOURCE_NOT_FOUND);
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
+     * Xử lý lỗi không hỗ trợ phương thức HTTP (HTTP 405 Method Not Allowed).
+     */
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ProblemDetail handleMethodNotAllowed(org.springframework.web.HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
+        log.warn("Method not supported: {} | Path: {}", ex.getMessage(), request.getRequestURI());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.METHOD_NOT_ALLOWED, ex.getMessage());
+        problem.setType(URI.create(BASE_ERROR_URI + "method-not-allowed"));
+        problem.setTitle("Method Not Allowed");
+        problem.setProperty("errorCode", "METHOD_NOT_ALLOWED");
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
+     * Xử lý lỗi không hỗ trợ định dạng truyền thông (HTTP 406 Not Acceptable).
+     */
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotAcceptableException.class)
+    public ProblemDetail handleMediaTypeNotAcceptable(org.springframework.web.HttpMediaTypeNotAcceptableException ex, HttpServletRequest request) {
+        log.warn("Media type not acceptable: {} | Path: {}", ex.getMessage(), request.getRequestURI());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_ACCEPTABLE, "Định dạng Accept không được hỗ trợ. Chỉ hỗ trợ application/json.");
+        problem.setType(URI.create(BASE_ERROR_URI + "not-acceptable"));
+        problem.setTitle("Not Acceptable");
+        problem.setProperty("errorCode", "NOT_ACCEPTABLE");
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
+     * Xử lý lỗi định dạng JSON hoặc dữ liệu payload không thể đọc (HTTP 400 Bad Request).
+     */
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    public ProblemDetail handleHttpMessageNotReadable(org.springframework.http.converter.HttpMessageNotReadableException ex, HttpServletRequest request) {
+        log.warn("Malformed JSON payload on path {}: {}", request.getRequestURI(), ex.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                "Định dạng payload JSON không hợp lệ hoặc sai kiểu dữ liệu."
+        );
+        problem.setType(URI.create(BASE_ERROR_URI + "bad-request"));
+        problem.setTitle("Malformed JSON Request");
+        problem.setProperty("errorCode", CourseErrorCode.VALIDATION_FAILED);
+        problem.setProperty("errorDetail", ex.getMessage());
+        attachCommonProperties(problem, request);
+        return problem;
+    }
+
+    /**
+     * Xử lý lỗi sai định dạng tham số đường dẫn hoặc query param (HTTP 400 Bad Request).
+     */
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ProblemDetail handleMethodArgumentTypeMismatch(
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException ex,
+            HttpServletRequest request
+    ) {
+        log.warn("Parameter type mismatch on path {}: parameter '{}' with value '{}'",
+                request.getRequestURI(), ex.getName(), ex.getValue());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                String.format("Tham số '%s' có giá trị không hợp lệ: '%s'", ex.getName(), ex.getValue())
+        );
+        problem.setType(URI.create(BASE_ERROR_URI + "bad-request"));
+        problem.setTitle("Validation Failed");
+        problem.setProperty("errorCode", CourseErrorCode.VALIDATION_FAILED);
+        problem.setProperty("errorDetail", ex.getMessage());
         attachCommonProperties(problem, request);
         return problem;
     }

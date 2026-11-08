@@ -24,10 +24,13 @@ public final class CourseErrorCode {
     public static final String SHADOW_DRAFT_ALREADY_EXISTS = "SHADOW_DRAFT_ALREADY_EXISTS";
     public static final String OPTIMISTIC_LOCK_CONFLICT = "OPTIMISTIC_LOCK_CONFLICT";
     public static final String SLUG_ALREADY_EXISTS = "SLUG_ALREADY_EXISTS";
+    public static final String CATEGORY_IN_USE = "CATEGORY_IN_USE";
 
     // Business Invariant Violations (HTTP 422 - BR-COURSE-01 -> BR-COURSE-04)
     public static final String BUSINESS_RULE_VIOLATION = "BUSINESS_RULE_VIOLATION";
     public static final String COURSE_EDIT_FROZEN = "COURSE_EDIT_FROZEN";
+    public static final String CATEGORY_MAX_DEPTH_EXCEEDED = "CATEGORY_MAX_DEPTH_EXCEEDED";
+    public static final String CATEGORY_CIRCULAR_DEPENDENCY = "CATEGORY_CIRCULAR_DEPENDENCY";
 
     // Client Bad Request & File Format (HTTP 400)
     public static final String INVALID_FILE_TYPE = "INVALID_FILE_TYPE";

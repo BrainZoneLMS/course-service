@@ -4,9 +4,23 @@ server:
 spring:
   application:
     name: course-service
+  main:
+    lazy-initialization: true # Giúp khởi động trong 2-3s trong quá trình dev local
   threads:
     virtual:
       enabled: true # Kích hoạt Project Loom Java 21 per ADR-007
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:redis_secure_pass_2026}
+      repositories:
+        enabled: false # Tắt quét Spring Data Redis Repositories để tăng tốc startup
+  cache:
+    type: redis
+    redis:
+      time-to-live: 86400000ms # 24h TTL theo CONTEXT_SPECIFICATION.md mục 7.2
+      cache-null-values: false
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:course_db}
     username: ${DB_USER:course_user}
@@ -23,7 +37,6 @@ spring:
       ddl-auto: validate # Flyway quản lý toàn quyền tạo và cập nhật bảng CSDL
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: false
         show_sql: false
     open-in-view: false

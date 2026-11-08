@@ -1,0 +1,55 @@
+info:
+  name: 24-error-update-category-circular-self-parent
+  type: http
+  seq: 24
+
+http:
+  method: PUT
+  url: "{{base_url}}/api/v1/admin/categories/{{id_it_category_lv3}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-User-Roles
+      value: ROLE_ADMIN
+    - name: X-User-Id
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+  body:
+    type: json
+    data: |
+      {
+        "name": "Vòng Lặp Bản Thân Test",
+        "parentId": "{{id_it_category_lv3}}",
+        "description": "Cố tình chọn chính categoryId của nó làm parentId"
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 422 Unprocessable Entity", function() {
+        expect(res.status).to.equal(422);
+      });
+      test("RFC 7807 problem details contains CATEGORY_CIRCULAR_DEPENDENCY", function() {
+        expect(res.body.errorCode).to.equal("BUSINESS_RULE_VIOLATION");
+        expect(res.body.ruleCode).to.equal("CATEGORY_CIRCULAR_DEPENDENCY");
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-04 Bad Path: Chặn Vòng Lặp Phân Cấp Bản Thân (Circular Dependency)
+  - `parentId` trỏ chính xác vào `categoryId` của danh mục đang sửa (`{{id_it_category_lv3}}`).
+  - Hệ thống chặn vi phạm quy tắc cây phân cấp và trả về HTTP 422 kèm mã lỗi `CATEGORY_CIRCULAR_DEPENDENCY`.

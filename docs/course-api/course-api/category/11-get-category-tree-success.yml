@@ -1,0 +1,61 @@
+info:
+  name: 11-get-category-tree-success
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/categories"
+  headers:
+    - name: Accept
+      value: application/json
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Response is a non-empty array of root categories", function() {
+        expect(res.body).to.be.an('array');
+        expect(res.body.length).to.be.greaterThan(0);
+      });
+      test("Hierarchy contains 3 levels (Root -> Sub -> Leaf)", function() {
+        const lv1Id = bru.getVar("id_it_category_lv1");
+        const lv2Id = bru.getVar("id_it_category_lv2");
+        const lv3Id = bru.getVar("id_it_category_lv3");
+
+        const root = res.body.find(c => c.categoryId === lv1Id);
+        expect(root, "Root Level 1 Category must exist in tree").to.not.be.undefined;
+        expect(root.children).to.be.an('array');
+
+        const sub = root.children.find(c => c.categoryId === lv2Id);
+        expect(sub, "Sub Level 2 Category must exist inside Root children").to.not.be.undefined;
+        expect(sub.children).to.be.an('array');
+
+        const leaf = sub.children.find(c => c.categoryId === lv3Id);
+        expect(leaf, "Leaf Level 3 Category must exist inside Sub children").to.not.be.undefined;
+        expect(leaf.children.length, "Leaf category must have empty children array").to.equal(0);
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-02 Happy Path: Lấy Cây Danh Mục Đầy Đủ (Get Category Tree Success)
+  - Endpoint: `GET /api/v1/categories`
+  - Trả về danh sách cây phân cấp danh mục công khai.
+  - Script kiểm tra tính toàn vẹn của cấu trúc 3 tầng: Root (Lv1) -> Sub (Lv2) -> Leaf (Lv3).

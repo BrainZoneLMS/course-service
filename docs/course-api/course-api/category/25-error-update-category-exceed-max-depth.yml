@@ -1,0 +1,56 @@
+info:
+  name: 25-error-update-category-exceed-max-depth
+  type: http
+  seq: 25
+
+http:
+  method: PUT
+  url: "{{base_url}}/api/v1/admin/categories/{{id_it_category_lv1}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-User-Roles
+      value: ROLE_ADMIN
+    - name: X-User-Id
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+  body:
+    type: json
+    data: |
+      {
+        "name": "Chuyển Root thành con của Leaf Lv3",
+        "parentId": "{{id_it_category_lv3}}",
+        "description": "Cố tình chuyển Root Category (đang có 2 cấp con bên dưới) làm con của Leaf Level 3"
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 422 Unprocessable Entity", function() {
+        expect(res.status).to.equal(422);
+      });
+      test("RFC 7807 problem details contains CATEGORY_MAX_DEPTH_EXCEEDED", function() {
+        expect(res.body.errorCode).to.equal("BUSINESS_RULE_VIOLATION");
+        expect(res.body.ruleCode).to.equal("CATEGORY_MAX_DEPTH_EXCEEDED");
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-04 Bad Path: Chặn Chuyển Nhánh Làm Cây Vượt Quá 3 Cấp (Max Depth Exceeded On Update)
+  - Di chuyển danh mục gốc `{{id_it_category_lv1}}` (đang có cây con 2 cấp) làm con của `{{id_it_category_lv3}}`.
+  - Tổng độ sâu sau khi chuyển là 5 cấp (> 3 cấp tối đa).
+  - Hệ thống chặn với HTTP 422 `CATEGORY_MAX_DEPTH_EXCEEDED`.

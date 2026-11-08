@@ -52,4 +52,9 @@ public interface CourseRepository extends JpaRepository<Course, UUID>, JpaSpecif
      * Lấy danh sách khóa học theo trạng thái có phân trang (phục vụ Catalog/Explore API).
      */
     Page<Course> findByStatusAndDeletedAtIsNull(CourseStatus status, Pageable pageable);
+
+    /**
+     * Kiểm tra xem có khóa học nào thuộc danh mục này chưa bị xóa mềm hay không.
+     */
+    boolean existsByCategoryIdAndDeletedAtIsNull(UUID categoryId);
 }

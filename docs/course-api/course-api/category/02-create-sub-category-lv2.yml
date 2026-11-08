@@ -1,0 +1,62 @@
+info:
+  name: 02-create-sub-category-lv2
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{base_url}}/api/v1/admin/categories"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-User-Roles
+      value: ROLE_ADMIN
+    - name: X-User-Id
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+  body:
+    type: json
+    data: |
+      {
+        "name": "Lập trình Web Test",
+        "parentId": "{{id_it_category_lv1}}",
+        "description": "Danh mục nhánh cấp 2 trực thuộc Root",
+        "iconUrl": "https://cdn.lms.edu.vn/icons/web-test.svg",
+        "sortOrder": 1
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 201 Created", function() {
+        expect(res.status).to.equal(201);
+      });
+      test("ParentId matches Level 1 Category", function() {
+        expect(res.body.parentId).to.equal(bru.getVar("id_it_category_lv1"));
+      });
+      if (res.body && res.body.categoryId) {
+        bru.setVar("id_it_category_lv2", res.body.categoryId);
+        if (typeof bru.setEnvVar === 'function') {
+          bru.setEnvVar("id_it_category_lv2", res.body.categoryId);
+        }
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-01 Happy Path: Tạo Danh Mục Con Cấp 2 (Level 2 Sub-category)
+  - `parentId` lấy tự động từ `{{id_it_category_lv1}}` sinh ra bởi request 01.
+  - Tự động lưu `res.body.categoryId` vào biến `id_it_category_lv2`.

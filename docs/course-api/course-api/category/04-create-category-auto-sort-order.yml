@@ -1,0 +1,55 @@
+info:
+  name: 04-create-category-auto-sort-order
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{base_url}}/api/v1/admin/categories"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-User-Roles
+      value: ROLE_ADMIN
+    - name: X-User-Id
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+  body:
+    type: json
+    data: |
+      {
+        "name": "Trí Tuệ Nhân Tạo Auto Sort Test",
+        "parentId": null,
+        "description": "Kiểm thử tự động tính toán sortOrder khi bỏ trống"
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 201 Created", function() {
+        expect(res.status).to.equal(201);
+      });
+      test("sortOrder is automatically calculated and positive", function() {
+        expect(res.body.sortOrder).to.be.a('number');
+        expect(res.body.sortOrder).to.be.greaterThan(0);
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-01 Happy Path: Tự Động Tính Thứ Tự Sắp Xếp (Auto sortOrder)
+  - Không truyền `sortOrder` trong request body.
+  - Hệ thống tự động gán `sortOrder = MAX + 1`.

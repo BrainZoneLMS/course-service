@@ -1,0 +1,65 @@
+info:
+  name: 20-update-category-success
+  type: http
+  seq: 20
+
+http:
+  method: PUT
+  url: "{{base_url}}/api/v1/admin/categories/{{id_it_category_lv3}}"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-User-Roles
+      value: ROLE_ADMIN
+    - name: X-User-Id
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+  body:
+    type: json
+    data: |
+      {
+        "name": "Spring Boot 4 Chuyên Sâu Đổi Tên",
+        "parentId": "{{id_it_category_lv2}}",
+        "description": "Danh mục đã được cập nhật thông tin và thứ tự",
+        "iconUrl": "https://cdn.lms.edu.vn/icons/spring4-updated.svg",
+        "sortOrder": 5,
+        "isActive": true
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Updated category reflects new values", function() {
+        expect(res.body.categoryId).to.equal(bru.getVar("id_it_category_lv3"));
+        expect(res.body.name).to.equal("Spring Boot 4 Chuyên Sâu Đổi Tên");
+        expect(res.body.slug).to.include("spring-boot-4-chuyen-sau-doi-ten");
+        expect(res.body.sortOrder).to.equal(5);
+        expect(res.body.isActive).to.be.true;
+      });
+      test("Timestamps are updated", function() {
+        expect(res.body.updatedAt).to.not.be.null;
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-04 Happy Path: Quản Trị Viên Cập Nhật Danh Mục Thành Công (Update Category Success)
+  - Cập nhật thông tin danh mục lá cấp 3 (`{{id_it_category_lv3}}`).
+  - Thay đổi tên danh mục -> hệ thống tự động sinh slug mới tương ứng.
+  - Cập nhật `sortOrder` = 5 và `isActive` = true.

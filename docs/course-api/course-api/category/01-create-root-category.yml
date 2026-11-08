@@ -1,0 +1,68 @@
+info:
+  name: 01-create-root-category
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{base_url}}/api/v1/admin/categories"
+  headers:
+    - name: Content-Type
+      value: application/json
+    - name: X-User-Roles
+      value: ROLE_ADMIN
+    - name: X-User-Id
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
+  body:
+    type: json
+    data: |
+      {
+        "name": "Công Nghệ Thông Tin Test",
+        "parentId": null,
+        "description": "Danh mục gốc phục vụ kiểm thử tự động",
+        "iconUrl": "https://cdn.lms.edu.vn/icons/it-test.svg",
+        "sortOrder": 1
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: http://localhost:8082
+    - name: id_it_category_lv1
+      value: "d2dde5a3-0f99-452b-b661-75de1a318767"
+    - name: id_it_category_lv2
+      value: "b96719c9-6c30-4f74-b884-073a84c8bbec"
+    - name: id_it_category_lv3
+      value: "add9816e-61d5-4feb-a14c-43af7bdb22db"
+  scripts:
+    postResponse: |
+      test("Status code is 201 Created", function() {
+        expect(res.status).to.equal(201);
+      });
+      test("Returned category has valid categoryId and slug", function() {
+        expect(res.body.categoryId).to.be.a('string');
+        expect(res.body.slug).to.include('cong-nghe-thong-tin-test');
+      });
+      test("Timestamps are non-null", function() {
+        expect(res.body.createdAt).to.not.be.null;
+        expect(res.body.updatedAt).to.not.be.null;
+      });
+      if (res.body && res.body.categoryId) {
+        bru.setVar("id_it_category_lv1", res.body.categoryId);
+        if (typeof bru.setEnvVar === "function") {
+          bru.setEnvVar("id_it_category_lv1", res.body.categoryId);
+        }
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-01 Happy Path: Tạo Danh Mục Gốc (Root Level 1)
+  - `parentId` = null
+  - Trả về 201 Created kèm categoryId
+  - Tự động lưu `res.body.categoryId` vào biến `id_it_category_lv1` để các request sau dùng lại.
