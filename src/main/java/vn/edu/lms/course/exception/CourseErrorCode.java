@@ -26,10 +26,15 @@ public final class CourseErrorCode {
     public static final String SHADOW_DRAFT_ALREADY_EXISTS = "SHADOW_DRAFT_ALREADY_EXISTS";
     public static final String SHADOW_DRAFT_LOCKED = "SHADOW_DRAFT_LOCKED";
     public static final String COURSE_LOCKED_PENDING_REVIEW = "COURSE_LOCKED_PENDING_REVIEW";
+    public static final String COURSE_NOT_PENDING_REVIEW = "COURSE_NOT_PENDING_REVIEW";
+    public static final String COURSE_NOT_PUBLISHED = "COURSE_NOT_PUBLISHED";
+    public static final String COURSE_NOT_SUSPENDED = "COURSE_NOT_SUSPENDED";
     public static final String COURSE_ALREADY_PUBLISHED_USE_DRAFT = "COURSE_ALREADY_PUBLISHED_USE_DRAFT";
     public static final String OPTIMISTIC_LOCK_CONFLICT = "OPTIMISTIC_LOCK_CONFLICT";
     public static final String SLUG_ALREADY_EXISTS = "SLUG_ALREADY_EXISTS";
     public static final String CATEGORY_IN_USE = "CATEGORY_IN_USE";
+    public static final String REJECTION_REASON_REQUIRED = "REJECTION_REASON_REQUIRED";
+    public static final String SUSPENSION_REASON_REQUIRED = "SUSPENSION_REASON_REQUIRED";
 
     // Business Invariant Violations (HTTP 422 - BR-COURSE-01 -> BR-COURSE-04)
     public static final String BUSINESS_RULE_VIOLATION = "BUSINESS_RULE_VIOLATION";

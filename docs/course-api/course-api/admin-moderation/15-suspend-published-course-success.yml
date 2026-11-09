@@ -1,0 +1,66 @@
+info:
+  name: 15-suspend-published-course-success
+  type: http
+  seq: 15
+
+http:
+  method: POST
+  url: "{{base_url}}/api/v1/admin/courses/{{id_course_published}}/suspend"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: X-User-Roles
+      value: "ROLE_ADMIN"
+    - name: X-User-Id
+      value: "{{admin_user_id}}"
+  body:
+    type: json
+    data: |
+      {
+        "reason": "Khóa học vi phạm bản quyền theo DMCA."
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: admin_user_id
+      value: "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+    - name: id_course_pending
+      value: "c0a80101-0000-0000-0000-000000000002"
+    - name: id_course_published
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: id_course_suspended
+      value: "c0a80101-0000-0000-0000-000000000003"
+    - name: id_course_draft
+      value: "c0a80101-0000-0000-0000-000000000004"
+    - name: id_course_with_shadow_draft
+      value: "c0a80101-0000-0000-0000-000000000005"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Course status transitioned to SUSPENDED", function() {
+        expect(res.body.status).to.equal("SUSPENDED");
+      });
+      if (res.body && res.body.courseId) {
+        bru.setVar("id_course_suspended", res.body.courseId);
+        if (typeof bru.setEnvVar === "function") {
+          bru.setEnvVar("id_course_suspended", res.body.courseId);
+        }
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-40: Tạm đình chỉ khóa học đang phát hành (Suspend Course)
+  - Phương thức: POST `/api/v1/admin/courses/{id}/suspend`
+  - Chuyển status từ PUBLISHED sang SUSPENDED
+  - Ẩn khóa học khỏi danh mục công khai
+  - Phát sinh Transactional Outbox Event COURSE_SUSPENDED

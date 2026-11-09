@@ -1,0 +1,63 @@
+info:
+  name: 07-get-pending-updates-shadow-drafts
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/admin/courses/pending-updates?page=0&size=10"
+  headers:
+    - name: X-User-Roles
+      value: "ROLE_ADMIN"
+    - name: X-User-Id
+      value: "{{admin_user_id}}"
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: admin_user_id
+      value: "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+    - name: id_course_pending
+      value: "c0a80101-0000-0000-0000-000000000002"
+    - name: id_course_published
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: id_course_suspended
+      value: "c0a80101-0000-0000-0000-000000000003"
+    - name: id_course_draft
+      value: "c0a80101-0000-0000-0000-000000000004"
+    - name: id_course_with_shadow_draft
+      value: "c0a80101-0000-0000-0000-000000000005"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Response content is an array", function() {
+        expect(res.body.content).to.be.an('array');
+      });
+      if (res.body && res.body.content && res.body.content.length > 0) {
+        test("Pending update drafts have status PENDING_UPDATE", function() {
+          expect(res.body.content[0].status).to.equal("PENDING_UPDATE");
+        });
+        if (res.body.content[0].courseId) {
+          bru.setVar("id_course_with_shadow_draft", res.body.content[0].courseId);
+          if (typeof bru.setEnvVar === "function") {
+            bru.setEnvVar("id_course_with_shadow_draft", res.body.content[0].courseId);
+          }
+        }
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-36: Lấy danh sách bản nháp song song (Shadow Drafts) đang chờ duyệt
+  - Phương thức: GET `/api/v1/admin/courses/pending-updates`
+  - Trả về danh sách CourseDraft có status = PENDING_UPDATE

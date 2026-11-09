@@ -1,0 +1,50 @@
+info:
+  name: 10-error-get-shadow-draft-diff-not-found
+  type: http
+  seq: 10
+
+http:
+  method: GET
+  url: "{{base_url}}/api/v1/admin/courses/00000000-0000-0000-0000-000000000000/shadow-draft/diff"
+  headers:
+    - name: X-User-Roles
+      value: "ROLE_ADMIN"
+    - name: X-User-Id
+      value: "{{admin_user_id}}"
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: admin_user_id
+      value: "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+    - name: id_course_pending
+      value: "c0a80101-0000-0000-0000-000000000002"
+    - name: id_course_published
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: id_course_suspended
+      value: "c0a80101-0000-0000-0000-000000000003"
+    - name: id_course_draft
+      value: "c0a80101-0000-0000-0000-000000000004"
+    - name: id_course_with_shadow_draft
+      value: "c0a80101-0000-0000-0000-000000000005"
+  scripts:
+    postResponse: |
+      test("Status code is 404 Not Found", function() {
+        expect(res.status).to.equal(404);
+      });
+      test("Error code indicates resource not found", function() {
+        expect(res.body.errorCode).to.be.oneOf(["COURSE_NOT_FOUND", "DRAFT_NOT_FOUND"]);
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-37 Error: Xem diff thất bại khi khóa học hoặc bản nháp không tồn tại (404 Not Found)

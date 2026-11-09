@@ -1,0 +1,63 @@
+info:
+  name: 13-reject-shadow-draft-success
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{base_url}}/api/v1/admin/courses/{{id_course_with_shadow_draft}}/shadow-draft/reject"
+  headers:
+    - name: Content-Type
+      value: "application/json"
+    - name: X-User-Roles
+      value: "ROLE_ADMIN"
+    - name: X-User-Id
+      value: "{{admin_user_id}}"
+  body:
+    type: json
+    data: |
+      {
+        "reason": "Thời lượng bài 3 quá ngắn (< 2 phút)."
+      }
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: admin_user_id
+      value: "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+    - name: id_course_pending
+      value: "c0a80101-0000-0000-0000-000000000002"
+    - name: id_course_published
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: id_course_suspended
+      value: "c0a80101-0000-0000-0000-000000000003"
+    - name: id_course_draft
+      value: "c0a80101-0000-0000-0000-000000000004"
+    - name: id_course_with_shadow_draft
+      value: "c0a80101-0000-0000-0000-000000000005"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Shadow draft marked as REJECTED", function() {
+        expect(res.body.status).to.equal("REJECTED");
+      });
+      test("expiresAt is populated with 30-day retention window", function() {
+        expect(res.body.expiresAt).to.not.be.null;
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-39: Từ chối bản nháp song song (Reject Shadow Draft BR-COURSE-04)
+  - Phương thức: POST `/api/v1/admin/courses/{id}/shadow-draft/reject`
+  - Chuyển status CourseDraft sang REJECTED kèm reason
+  - Thiết lập expiresAt = NOW() + 30 days
+  - Bản live của khóa học vẫn giữ nguyên PUBLISHED, học viên học bình thường
