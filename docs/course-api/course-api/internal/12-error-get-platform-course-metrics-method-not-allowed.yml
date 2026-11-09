@@ -1,0 +1,41 @@
+info:
+  name: 12-error-get-platform-course-metrics-method-not-allowed
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{base_url}}/internal/courses/metrics"
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+  body:
+    type: json
+    raw: "{}"
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+  scripts:
+    postResponse: |
+      test("Status code is 405 Method Not Allowed", function() {
+        expect(res.status).to.equal(405);
+      });
+      test("Returns RFC 7807 Problem Detail with METHOD_NOT_ALLOWED", function() {
+        expect(res.body.errorCode).to.equal("METHOD_NOT_ALLOWED");
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-47: Lỗi phương thức HTTP không được hỗ trợ (405 Method Not Allowed)
+  - Endpoint: `POST /internal/courses/metrics`
+  - Trường hợp: Endpoint metrics là endpoint đọc dữ liệu (GET), gửi POST sẽ bị từ chối với mã 405.

@@ -45,6 +45,7 @@ public final class CourseErrorCode {
 
     // Client Bad Request & File Format (HTTP 400)
     public static final String INVALID_FILE_TYPE = "INVALID_FILE_TYPE";
+    public static final String INVALID_VIDEO_SOURCE = "INVALID_VIDEO_SOURCE";
     public static final String FILE_SIZE_EXCEEDED = "FILE_SIZE_EXCEEDED";
     public static final String VALIDATION_FAILED = "VALIDATION_FAILED";
     public static final String INVALID_SORT_PROPERTY = "INVALID_SORT_PROPERTY";

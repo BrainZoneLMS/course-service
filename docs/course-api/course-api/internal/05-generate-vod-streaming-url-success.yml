@@ -1,0 +1,46 @@
+info:
+  name: 05-generate-vod-streaming-url-success
+  type: http
+  seq: 5
+
+http:
+  method: GET
+  url: "{{base_url}}/internal/lessons/{{id_lesson_video}}/video-url"
+  headers:
+    - name: Accept
+      value: application/json
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: id_lesson_video
+      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+    - name: id_lesson_reading
+      value: "6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e"
+    - name: id_lesson_non_existent
+      value: "ffffffff-ffff-ffff-ffff-ffffffffffff"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Response contains signed videoUrl and metadata", function() {
+        expect(res.body).to.have.property('lessonId');
+        expect(res.body).to.have.property('videoUrl');
+        expect(res.body).to.have.property('videoSourceType');
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-44: Sinh URL Phát Video Bài Học VOD Cho Enrollment Service (BR-STREAM-01)
+  - Endpoint: `GET /internal/lessons/{id}/video-url`
+  - Mục đích: Sinh Pre-signed URL với TTL 20 phút (1200 giây) từ MinIO S3 SDK hoặc trả về YouTube URL sau khi Enrollment Service khóa Single Active Stream.

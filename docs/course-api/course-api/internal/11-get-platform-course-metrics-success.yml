@@ -1,0 +1,45 @@
+info:
+  name: 11-get-platform-course-metrics-success
+  type: http
+  seq: 11
+
+http:
+  method: GET
+  url: "{{base_url}}/internal/courses/metrics"
+  headers:
+    - name: Accept
+      value: application/json
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Platform metrics contains totals by status and content metrics", function() {
+        expect(res.body).to.have.property('totalCourses');
+        expect(res.body).to.have.property('publishedCourses');
+        expect(res.body).to.have.property('draftCourses');
+        expect(res.body).to.have.property('totalChapters');
+        expect(res.body).to.have.property('totalLessons');
+        expect(res.body).to.have.property('totalDurationSeconds');
+        expect(res.body).to.have.property('totalEnrolledCount');
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-47: Lấy Số Liệu Thống Kê Toàn Sàn (Platform Metrics)
+  - Endpoint: `GET /internal/courses/metrics`
+  - Mục đích: Cung cấp số liệu tổng hợp các khóa học toàn sàn cho Admin Dashboard và BFF Gateway.
+  - Được cache trên Redis với key `courses:metrics:summary` và TTL 5 phút.

@@ -1,0 +1,43 @@
+info:
+  name: 10-get-lesson-internal-metadata-fallback
+  type: http
+  seq: 10
+
+http:
+  method: GET
+  url: "{{base_url}}/internal/lessons/{{id_lesson_non_existent}}"
+  headers:
+    - name: Accept
+      value: application/json
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: id_lesson_video
+      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+    - name: id_lesson_non_existent
+      value: "ffffffff-ffff-ffff-ffff-ffffffffffff"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK (Resilient Mock Fallback)", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Returns mock fallback payload starting with Mock Lesson", function() {
+        expect(res.body.title).to.include("Mock Lesson");
+        expect(res.body.lessonId).to.equal(bru.getVar("id_lesson_non_existent"));
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-46: Cơ chế Fallback Bài Học Nội Bộ (Backward Compatibility)
+  - Endpoint: `GET /internal/lessons/{id}`
+  - Trường hợp: Bài học không tồn tại trong DB, hệ thống kích hoạt cơ chế fallback trả về mock data để các microservice khác không bị crash.

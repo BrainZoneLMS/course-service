@@ -11,9 +11,17 @@ spring:
       ddl-auto: create-drop
   flyway:
     enabled: false # Tắt Flyway trên H2 test để tránh lỗi pgcrypto/pg_trgm native extension
+  cloud:
+    openfeign:
+      circuitbreaker:
+        enabled: true
 
 minio:
   endpoint: http://localhost:9000
   access-key: minioadmin
   secret-key: minioadmin
   bucket-name: test-bucket
+
+app:
+  services:
+    assessment-url: http://localhost:8085

@@ -1,0 +1,43 @@
+info:
+  name: 06-error-get-vod-url-reading-lesson
+  type: http
+  seq: 6
+
+http:
+  method: GET
+  url: "{{base_url}}/internal/lessons/{{id_lesson_reading}}/video-url"
+  headers:
+    - name: Accept
+      value: application/json
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: id_lesson_reading
+      value: "6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e"
+    - name: id_lesson_video
+      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+  scripts:
+    postResponse: |
+      test("Status code is 400 Bad Request", function() {
+        expect(res.status).to.equal(400);
+      });
+      test("Returns RFC 7807 Problem Detail with INVALID_VIDEO_SOURCE", function() {
+        expect(res.body.errorCode).to.equal("INVALID_VIDEO_SOURCE");
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-44: Lỗi yêu cầu URL phát video cho bài học READING (400 Bad Request)
+  - Endpoint: `GET /internal/lessons/{id}/video-url`
+  - Trường hợp: Bài học là định dạng đọc tài liệu (READING) chứ không phải video.
+  - Phản hồi RFC 7807: `errorCode: "INVALID_VIDEO_SOURCE"`

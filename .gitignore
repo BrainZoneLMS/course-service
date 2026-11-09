@@ -35,3 +35,5 @@ out/
 .env.local
 .DS_Store
 Thumbs.db
+
+.agents/teamwork/

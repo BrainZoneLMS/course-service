@@ -1,0 +1,58 @@
+info:
+  name: 01-get-course-structure-success
+  type: http
+  seq: 1
+
+http:
+  method: GET
+  url: "{{base_url}}/internal/courses/{{id_course_published}}/structure"
+  headers:
+    - name: Accept
+      value: application/json
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: id_course_published
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: id_course_non_existent
+      value: "ffffffff-ffff-ffff-ffff-ffffffffffff"
+    - name: id_lesson_video
+      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+    - name: id_lesson_reading
+      value: "6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Course structure contains curriculum chapters and lessons", function() {
+        expect(res.body).to.have.property('courseId');
+        expect(res.body).to.have.property('title');
+        expect(res.body).to.have.property('chapters');
+        expect(res.body.chapters).to.be.an('array');
+      });
+      if (res.body.chapters && res.body.chapters.length > 0) {
+        test("Chapters have valid structure and lessons array", function() {
+          var ch = res.body.chapters[0];
+          expect(ch).to.have.property('chapterId');
+          expect(ch).to.have.property('sortOrder');
+          expect(ch.lessons).to.be.an('array');
+        });
+      }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-42: Lấy Cấu Trúc Đề Cương Khóa Học Cho Enrollment Service
+  - Endpoint: `GET /internal/courses/{id}/structure`
+  - Mục đích: Cung cấp toàn bộ cây phân cấp Đề cương (Course -> Chapters -> Lessons) để Enrollment Service khởi tạo tiến độ học tập.
+  - Sắp xếp theo thứ tự `sortOrder` tăng dần.

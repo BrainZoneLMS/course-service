@@ -1,0 +1,44 @@
+info:
+  name: 02-error-get-course-structure-not-found
+  type: http
+  seq: 2
+
+http:
+  method: GET
+  url: "{{base_url}}/internal/courses/{{id_course_non_existent}}/structure"
+  headers:
+    - name: Accept
+      value: application/json
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: id_course_published
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: id_course_non_existent
+      value: "ffffffff-ffff-ffff-ffff-ffffffffffff"
+  scripts:
+    postResponse: |
+      test("Status code is 404 Not Found", function() {
+        expect(res.status).to.equal(404);
+      });
+      test("Returns RFC 7807 Problem Detail with COURSE_NOT_FOUND", function() {
+        expect(res.body).to.have.property('status', 404);
+        expect(res.body.errorCode).to.equal("COURSE_NOT_FOUND");
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-42: Lỗi không tìm thấy cấu trúc khóa học (404 Not Found)
+  - Endpoint: `GET /internal/courses/{id}/structure`
+  - Trường hợp: Định danh UUID không tồn tại hoặc khóa học đã bị xóa mềm.
+  - Phản hồi RFC 7807: `errorCode: "COURSE_NOT_FOUND"`

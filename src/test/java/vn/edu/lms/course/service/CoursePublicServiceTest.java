@@ -69,6 +69,9 @@ class CoursePublicServiceTest {
     @Mock
     private MinioStorageService minioStorageService;
 
+    @Mock
+    private vn.edu.lms.course.client.AssessmentClient assessmentClient;
+
     @InjectMocks
     private CourseServiceImpl courseService;
 

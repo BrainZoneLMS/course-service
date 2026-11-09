@@ -73,4 +73,38 @@ public interface CourseRepository extends JpaRepository<Course, UUID>, JpaSpecif
      * Kiểm tra xem có khóa học nào thuộc danh mục này chưa bị xóa mềm hay không.
      */
     boolean existsByCategoryIdAndDeletedAtIsNull(UUID categoryId);
+
+    /**
+     * Đếm tổng số lượng khóa học chưa bị xóa mềm (phục vụ Platform Metrics API-47).
+     */
+    long countByDeletedAtIsNull();
+
+    /**
+     * Đếm số lượng khóa học theo trạng thái chưa bị xóa mềm (phục vụ Platform Metrics API-47).
+     */
+    long countByStatusAndDeletedAtIsNull(CourseStatus status);
+
+    /**
+     * Tổng số chương mục của tất cả khóa học chưa bị xóa mềm.
+     */
+    @Query("SELECT COALESCE(SUM(c.totalChapters), 0) FROM Course c WHERE c.deletedAt IS NULL")
+    long sumTotalChapters();
+
+    /**
+     * Tổng số bài học của tất cả khóa học chưa bị xóa mềm.
+     */
+    @Query("SELECT COALESCE(SUM(c.totalLessons), 0) FROM Course c WHERE c.deletedAt IS NULL")
+    long sumTotalLessons();
+
+    /**
+     * Tổng thời lượng (giây) của tất cả khóa học chưa bị xóa mềm.
+     */
+    @Query("SELECT COALESCE(SUM(c.totalDurationSeconds), 0) FROM Course c WHERE c.deletedAt IS NULL")
+    long sumTotalDurationSeconds();
+
+    /**
+     * Tổng lượt ghi danh của tất cả khóa học chưa bị xóa mềm.
+     */
+    @Query("SELECT COALESCE(SUM(c.enrolledCount), 0) FROM Course c WHERE c.deletedAt IS NULL")
+    long sumTotalEnrolledCount();
 }

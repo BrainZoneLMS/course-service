@@ -60,6 +60,7 @@ public class CourseServiceImpl implements CourseService {
     private final CourseMapper courseMapper;
     private final ObjectMapper objectMapper;
     private final MinioStorageService minioStorageService;
+    private final vn.edu.lms.course.client.AssessmentClient assessmentClient;
 
     @Override
     @Transactional
@@ -447,7 +448,7 @@ public class CourseServiceImpl implements CourseService {
                             chapter.getSortOrder(),
                             chapter.getTotalDurationSeconds(),
                             publicLessons,
-                            Collections.emptyList() // Quizzes placeholder for Milestone 4 Feign integration
+                            assessmentClient.getQuizzesByChapter(chapter.getChapterId())
                     );
                 })
                 .toList();

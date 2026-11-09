@@ -1,0 +1,48 @@
+info:
+  name: 13-get-course-analytics-metrics-success
+  type: http
+  seq: 13
+
+http:
+  method: GET
+  url: "{{base_url}}/internal/courses/{{id_course_published}}/metrics"
+  headers:
+    - name: Accept
+      value: application/json
+  body:
+    type: none
+  auth: inherit
+
+runtime:
+  variables:
+    - name: base_url
+      value: "http://localhost:8082"
+    - name: id_course_published
+      value: "c0a80101-0000-0000-0000-000000000001"
+    - name: id_course_non_existent
+      value: "ffffffff-ffff-ffff-ffff-ffffffffffff"
+  scripts:
+    postResponse: |
+      test("Status code is 200 OK", function() {
+        expect(res.status).to.equal(200);
+      });
+      test("Course analytics contains chapter and lesson breakdown metrics", function() {
+        expect(res.body).to.have.property('courseId');
+        expect(res.body).to.have.property('chapterCount');
+        expect(res.body).to.have.property('lessonCount');
+        expect(res.body).to.have.property('videoLessonCount');
+        expect(res.body).to.have.property('readingLessonCount');
+        expect(res.body).to.have.property('videoDurationSeconds');
+        expect(res.body).to.have.property('enrolledCount');
+      });
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+
+docs: |
+  # API-48: Lấy Số Liệu Phân Tích Khóa Học Cho Giảng Viên (Instructor Analytics BFF)
+  - Endpoint: `GET /internal/courses/{id}/metrics`
+  - Mục đích: Cung cấp số liệu chi tiết cơ sở (chương, bài học video/reading, thời lượng, đánh giá) cho BFF Gateway.
