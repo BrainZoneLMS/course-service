@@ -100,7 +100,7 @@ public class CourseServiceImpl implements CourseService {
                 .version(0)
                 .build();
 
-        Course saved = courseRepository.save(course);
+        Course saved = courseRepository.saveAndFlush(course);
         log.info("Created course draft successfully: id={}, slug='{}'", saved.getCourseId(), saved.getSlug());
         return courseMapper.toCourseSummaryResponse(saved);
     }
@@ -228,7 +228,7 @@ public class CourseServiceImpl implements CourseService {
         if (request.toolsUsed() != null) course.setToolsUsed(writeJsonString(request.toolsUsed()));
         if (request.prerequisites() != null) course.setPrerequisites(writeJsonString(request.prerequisites()));
 
-        Course saved = courseRepository.save(course);
+        Course saved = courseRepository.saveAndFlush(course);
         return courseMapper.toCourseSummaryResponse(saved);
     }
 

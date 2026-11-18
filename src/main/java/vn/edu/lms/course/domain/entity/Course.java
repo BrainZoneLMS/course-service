@@ -3,7 +3,9 @@ package vn.edu.lms.course.domain.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 import vn.edu.lms.course.domain.enums.CourseLevel;
 import vn.edu.lms.course.domain.enums.CourseStatus;
 import vn.edu.lms.course.domain.enums.LearningMode;
@@ -75,15 +77,19 @@ public class Course {
     @Builder.Default
     private String language = "vi";
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "what_you_will_learn", columnDefinition = "jsonb")
     private String whatYouWillLearn;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "skills_gained", columnDefinition = "jsonb")
     private String skillsGained;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "tools_used", columnDefinition = "jsonb")
     private String toolsUsed;
 
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "prerequisites", columnDefinition = "jsonb")
     private String prerequisites;
 

@@ -144,7 +144,9 @@ class InstructorCourseControllerTest {
                 .andExpect(jsonPath("$.courseId").isNotEmpty())
                 .andExpect(jsonPath("$.title").value("Spring Boot 3 Microservices"))
                 .andExpect(jsonPath("$.status").value("DRAFT"))
-                .andExpect(jsonPath("$.isFree").value(false));
+                .andExpect(jsonPath("$.isFree").value(false))
+                .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.updatedAt").isNotEmpty());
     }
 
     @Test

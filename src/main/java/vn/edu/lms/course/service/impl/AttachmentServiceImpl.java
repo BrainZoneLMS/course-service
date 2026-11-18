@@ -95,7 +95,7 @@ public class AttachmentServiceImpl implements AttachmentService {
                 .sortOrder(sortOrder)
                 .build();
 
-        Attachment saved = attachmentRepository.save(attachment);
+        Attachment saved = attachmentRepository.saveAndFlush(attachment);
         String downloadUrl = minioStorageService.generateAttachmentDownloadUrl(saved.getStoragePath());
 
         return new AttachmentResponse(

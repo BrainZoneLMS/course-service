@@ -79,7 +79,7 @@ public class LessonServiceImpl implements LessonService {
             builder.videoStatus(VideoStatus.PENDING_UPLOAD);
         }
 
-        Lesson saved = lessonRepository.save(builder.build());
+        Lesson saved = lessonRepository.saveAndFlush(builder.build());
 
         // Cập nhật tổng số bài học trên Course
         course.setTotalLessons(course.getTotalLessons() + 1);
@@ -148,7 +148,7 @@ public class LessonServiceImpl implements LessonService {
             lesson.setVideoDurationSeconds(0);
         }
 
-        Lesson saved = lessonRepository.save(lesson);
+        Lesson saved = lessonRepository.saveAndFlush(lesson);
 
         if (typeChangedToReading) {
             rollupDuration(chapter, course);
@@ -282,7 +282,7 @@ public class LessonServiceImpl implements LessonService {
         lesson.setVideoUrl(request.storageKey());
         lesson.setVideoDurationSeconds(request.durationSeconds());
         lesson.setVideoStatus(VideoStatus.READY);
-        Lesson saved = lessonRepository.save(lesson);
+        Lesson saved = lessonRepository.saveAndFlush(lesson);
 
         rollupDuration(chapter, course);
 
@@ -313,7 +313,7 @@ public class LessonServiceImpl implements LessonService {
         lesson.setVideoUrl(normalizedUrl);
         lesson.setVideoDurationSeconds(request.durationSeconds());
         lesson.setVideoStatus(VideoStatus.READY);
-        Lesson saved = lessonRepository.save(lesson);
+        Lesson saved = lessonRepository.saveAndFlush(lesson);
 
         rollupDuration(chapter, course);
 

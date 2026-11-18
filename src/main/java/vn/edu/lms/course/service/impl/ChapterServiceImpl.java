@@ -68,7 +68,7 @@ public class ChapterServiceImpl implements ChapterService {
                 .totalDurationSeconds(0)
                 .build();
 
-        Chapter saved = chapterRepository.save(chapter);
+        Chapter saved = chapterRepository.saveAndFlush(chapter);
 
         // Cập nhật số chương mục trên khóa học
         course.setTotalChapters(course.getTotalChapters() + 1);
@@ -92,7 +92,7 @@ public class ChapterServiceImpl implements ChapterService {
             chapter.setDescription(request.description());
         }
 
-        Chapter saved = chapterRepository.save(chapter);
+        Chapter saved = chapterRepository.saveAndFlush(chapter);
         return courseMapper.toChapterResponse(saved);
     }
 

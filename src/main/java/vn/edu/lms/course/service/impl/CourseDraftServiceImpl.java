@@ -90,7 +90,7 @@ public class CourseDraftServiceImpl implements CourseDraftService {
                 .contentPayload(payloadJson)
                 .build();
 
-        CourseDraft saved = courseDraftRepository.save(draft);
+        CourseDraft saved = courseDraftRepository.saveAndFlush(draft);
         log.info("Successfully created shadow draft id={} for course {}", saved.getDraftId(), courseId);
         return mapToResponse(saved);
     }
@@ -131,7 +131,7 @@ public class CourseDraftServiceImpl implements CourseDraftService {
             }
         }
 
-        CourseDraft saved = courseDraftRepository.save(draft);
+        CourseDraft saved = courseDraftRepository.saveAndFlush(draft);
         return mapToResponse(saved);
     }
 
@@ -173,7 +173,7 @@ public class CourseDraftServiceImpl implements CourseDraftService {
         draft.setChangeSummary(request.getChangeSummary());
         draft.setRejectionReason(null);
         draft.setExpiresAt(null);
-        CourseDraft saved = courseDraftRepository.save(draft);
+        CourseDraft saved = courseDraftRepository.saveAndFlush(draft);
 
         // Transactional Outbox Event: COURSE_SUBMITTED
         Map<String, Object> innerPayload = new LinkedHashMap<>();
