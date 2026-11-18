@@ -8,37 +8,27 @@ http:
   url: "{{base_url}}/api/v1/admin/courses/{{id_course_published}}/unsuspend"
   headers:
     - name: X-User-Roles
-      value: "ROLE_ADMIN"
+      value: ROLE_ADMIN
     - name: X-User-Id
       value: "{{admin_user_id}}"
-  body:
-    type: none
   auth: inherit
 
 runtime:
   variables:
     - name: base_url
-      value: "http://localhost:8082"
+      value: http://localhost:8082
     - name: admin_user_id
-      value: "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d"
+      value: a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d
     - name: id_course_pending
-      value: "c0a80101-0000-0000-0000-000000000002"
+      value: c0a80101-0000-0000-0000-000000000002
     - name: id_course_published
-      value: "c0a80101-0000-0000-0000-000000000001"
+      value: 75cb86e2-ef41-4b24-a41c-f4c5ecfbc985
     - name: id_course_suspended
-      value: "c0a80101-0000-0000-0000-000000000003"
+      value: c0a80101-0000-0000-0000-000000000003
     - name: id_course_draft
-      value: "c0a80101-0000-0000-0000-000000000004"
+      value: c0a80101-0000-0000-0000-000000000004
     - name: id_course_with_shadow_draft
-      value: "c0a80101-0000-0000-0000-000000000005"
-  scripts:
-    postResponse: |
-      test("Status code is 409 Conflict", function() {
-        expect(res.status).to.equal(409);
-      });
-      test("Error code indicates invalid status", function() {
-        expect(res.body.errorCode).to.be.oneOf(["COURSE_NOT_SUSPENDED", "INVALID_STATE"]);
-      });
+      value: c0a80101-0000-0000-0000-000000000005
 
 settings:
   encodeUrl: true

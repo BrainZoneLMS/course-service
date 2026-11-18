@@ -17,7 +17,18 @@ http:
     type: json
     data: |
       {
-        "changeSummary": "Cố tình sửa bản nháp khi đang chờ Admin duyệt"
+        "changeSummary": "Cố tình sửa bản nháp khi đang chờ Admin duyệt",
+        "contentPayload": {
+          "title": "Live Java 21 & Distributed Systems (Modified)",
+          "chapters": [
+            {
+              "title": "Chương 1: Kafka & Event-Driven",
+              "lessons": [
+                { "title": "Bài 1: Cấu hình Broker", "lessonType": "VIDEO" }
+              ]
+            }
+          ]
+        }
       }
   auth: inherit
 
@@ -32,17 +43,17 @@ runtime:
     - name: mock_other_instructor_id
       value: "99999999-9999-9999-9999-999999999999"
     - name: course_id
-      value: "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+      value: "75cb86e2-ef41-4b24-a41c-f4c5ecfbc985"
     - name: published_course_id
-      value: "c0a80101-0000-0000-0000-000000000001"
+      value: 75cb86e2-ef41-4b24-a41c-f4c5ecfbc985
     - name: empty_course_id
       value: "e0a80101-0000-0000-0000-000000000002"
     - name: chapter_id
-      value: "8f1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5c"
+      value: "fbb72d2e-6a4c-4774-bff2-070852a6748d"
     - name: chapter_id_temp
       value: "5c1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5f"
     - name: lesson_id
-      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+      value: "6debdaff-c97f-43d2-a254-83a704a1d531"
     - name: lesson_id_reading
       value: "6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e"
     - name: attachment_id
@@ -50,7 +61,7 @@ runtime:
     - name: draft_id
       value: "b1a2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c60"
     - name: storage_key
-      value: "courses/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d/lessons/7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d/video.mp4"
+      value: "courses/75cb86e2-ef41-4b24-a41c-f4c5ecfbc985/lessons/6debdaff-c97f-43d2-a254-83a704a1d531/video.mp4"
   scripts:
     postResponse: |
       test("Response status is 409 Conflict or 404 Not Found", function() {

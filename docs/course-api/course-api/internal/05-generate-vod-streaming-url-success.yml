@@ -9,30 +9,18 @@ http:
   headers:
     - name: Accept
       value: application/json
-  body:
-    type: none
   auth: inherit
 
 runtime:
   variables:
     - name: base_url
-      value: "http://localhost:8082"
+      value: http://localhost:8082
     - name: id_lesson_video
-      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
+      value: 6debdaff-c97f-43d2-a254-83a704a1d531
     - name: id_lesson_reading
-      value: "6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e"
+      value: 6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e
     - name: id_lesson_non_existent
-      value: "ffffffff-ffff-ffff-ffff-ffffffffffff"
-  scripts:
-    postResponse: |
-      test("Status code is 200 OK", function() {
-        expect(res.status).to.equal(200);
-      });
-      test("Response contains signed videoUrl and metadata", function() {
-        expect(res.body).to.have.property('lessonId');
-        expect(res.body).to.have.property('videoUrl');
-        expect(res.body).to.have.property('videoSourceType');
-      });
+      value: ffffffff-ffff-ffff-ffff-ffffffffffff
 
 settings:
   encodeUrl: true

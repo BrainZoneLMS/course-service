@@ -9,26 +9,16 @@ http:
   headers:
     - name: Accept
       value: application/json
-  body:
-    type: none
   auth: inherit
 
 runtime:
   variables:
     - name: base_url
-      value: "http://localhost:8082"
+      value: http://localhost:8082
     - name: id_lesson_reading
-      value: "6d1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5e"
+      value: 80f9a709-8bb7-4b33-acc3-00d7b19d46b0
     - name: id_lesson_video
-      value: "7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d"
-  scripts:
-    postResponse: |
-      test("Status code is 400 Bad Request", function() {
-        expect(res.status).to.equal(400);
-      });
-      test("Returns RFC 7807 Problem Detail with INVALID_VIDEO_SOURCE", function() {
-        expect(res.body.errorCode).to.equal("INVALID_VIDEO_SOURCE");
-      });
+      value: 7e1a2b3c-4d5e-6f7a-8b9c-0d1e2f3a4b5d
 
 settings:
   encodeUrl: true

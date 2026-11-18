@@ -43,3 +43,4 @@ docs: |
   # API-46: Lấy Siêu Dữ Liệu Bài Học Nội Bộ (Production Upgrade)
   - Endpoint: `GET /internal/lessons/{id}`
   - Mục đích: Cung cấp thông tin chi tiết bài học (title, type, chapterId, duration) cho các microservice trong nền tảng LMS.
+​
