@@ -2,9 +2,8 @@ package vn.edu.lms.course.client;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import vn.edu.lms.course.dto.course.publicbrowse.PublicQuizSummaryResponse;
+import vn.edu.lms.course.dto.internal.AssessmentChapterQuizzesResponse;
 
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,10 +17,10 @@ class AssessmentClientFallbackTest {
     void getQuizzesByChapter_ReturnsEmptyList() {
         UUID chapterId = UUID.randomUUID();
 
-        List<PublicQuizSummaryResponse> result = fallback.getQuizzesByChapter(chapterId);
+        AssessmentChapterQuizzesResponse result = fallback.getQuizzesByChapter(chapterId);
 
-        assertThat(result)
-                .isNotNull()
-                .isEmpty();
+        assertThat(result).isNotNull();
+        assertThat(result.chapterId()).isEqualTo(chapterId);
+        assertThat(result.quizzes()).isEmpty();
     }
 }

@@ -12,8 +12,10 @@ import vn.edu.lms.course.domain.enums.CourseLevel;
 import vn.edu.lms.course.dto.course.publicbrowse.CoursePublicDetailResponse;
 import vn.edu.lms.course.dto.course.publicbrowse.CoursePublicSummaryResponse;
 import vn.edu.lms.course.dto.course.publicbrowse.LessonPreviewVideoResponse;
+import vn.edu.lms.course.dto.course.publicbrowse.PublicQuizSummaryResponse;
 import vn.edu.lms.course.service.CourseService;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -97,5 +99,16 @@ public class CoursePublicController {
         log.info("Public fetch free preview stream for course: {}, lesson: {}", id, lessonId);
         LessonPreviewVideoResponse response = courseService.getPreviewLessonVideoUrl(id, lessonId);
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Lấy danh sách bài kiểm tra Quiz thuộc một Chương mục (tổng hợp qua Assessment Service).
+     */
+    @GetMapping("/chapters/{chapterId}/quizzes")
+    public ResponseEntity<List<PublicQuizSummaryResponse>> getChapterQuizzes(
+            @PathVariable("chapterId") UUID chapterId
+    ) {
+        log.info("Fetching quizzes for chapterId: {}", chapterId);
+        return ResponseEntity.ok(courseService.getChapterQuizzes(chapterId));
     }
 }

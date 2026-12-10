@@ -7,8 +7,10 @@ import vn.edu.lms.course.domain.enums.CourseStatus;
 import vn.edu.lms.course.dto.course.publicbrowse.CoursePublicDetailResponse;
 import vn.edu.lms.course.dto.course.publicbrowse.CoursePublicSummaryResponse;
 import vn.edu.lms.course.dto.course.publicbrowse.LessonPreviewVideoResponse;
+import vn.edu.lms.course.dto.course.publicbrowse.PublicQuizSummaryResponse;
 import vn.edu.lms.course.dto.instructor.course.*;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface CourseService {
@@ -88,4 +90,9 @@ public interface CourseService {
     default LessonPreviewVideoResponse getFreePreviewLessonVideoUrl(UUID courseId, UUID lessonId) {
         return getPreviewLessonVideoUrl(courseId.toString(), lessonId);
     }
+
+    /**
+     * Lấy danh sách tóm tắt Quiz theo Chapter ID (tổng hợp qua AssessmentClient).
+     */
+    List<PublicQuizSummaryResponse> getChapterQuizzes(UUID chapterId);
 }
