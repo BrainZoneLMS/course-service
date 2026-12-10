@@ -9,6 +9,11 @@ spring:
   threads:
     virtual:
       enabled: true # Kích hoạt Project Loom Java 21 per ADR-007
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USER:lms_rabbit_admin}
+    password: ${RABBITMQ_PASSWORD:lms_rabbit_secure_pass_2026}
   data:
     redis:
       host: ${REDIS_HOST:localhost}
