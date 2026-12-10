@@ -43,6 +43,7 @@ public interface CourseMapper {
      * Ánh xạ từ Chapter sang ChapterResponse DTO cho Instructor Studio.
      */
     @Mapping(target = "lessons", ignore = true)
+    @Mapping(target = "quizzes", ignore = true)
     ChapterResponse toChapterResponse(Chapter chapter);
 
     /**

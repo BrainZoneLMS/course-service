@@ -37,6 +37,7 @@ import vn.edu.lms.course.domain.enums.CourseLevel;
 import vn.edu.lms.course.domain.enums.LessonType;
 import vn.edu.lms.course.domain.enums.VideoSourceType;
 import vn.edu.lms.course.dto.course.publicbrowse.*;
+import vn.edu.lms.course.dto.internal.AssessmentChapterQuizzesResponse;
 import vn.edu.lms.course.exception.AccessDeniedException;
 import vn.edu.lms.course.util.SlugUtils;
 import org.springframework.data.domain.PageRequest;
@@ -143,7 +144,8 @@ public class CourseServiceImpl implements CourseService {
                             ch.getTotalDurationSeconds(),
                             ch.getCreatedAt(),
                             ch.getUpdatedAt(),
-                            lessonResponses
+                            lessonResponses,
+                            fetchChapterQuizSummaries(ch.getChapterId(), false)
                     );
                 })
                 .toList();
@@ -448,7 +450,7 @@ public class CourseServiceImpl implements CourseService {
                             chapter.getSortOrder(),
                             chapter.getTotalDurationSeconds(),
                             publicLessons,
-                            assessmentClient.getQuizzesByChapter(chapter.getChapterId())
+                            fetchChapterQuizSummaries(chapter.getChapterId(), true)
                     );
                 })
                 .toList();
@@ -623,6 +625,47 @@ public class CourseServiceImpl implements CourseService {
                 : Sort.by(mappedOrders);
 
         return PageRequest.of(pageNumber, pageSize, sort);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PublicQuizSummaryResponse> getChapterQuizzes(UUID chapterId) {
+        if (chapterId == null) {
+            return Collections.emptyList();
+        }
+        Optional<Chapter> chapterOpt = chapterRepository.findById(chapterId);
+        if (chapterOpt.isEmpty()) {
+            return Collections.emptyList();
+        }
+        boolean publishedOnly = courseRepository.findById(chapterOpt.get().getCourseId())
+                .map(course -> course.getStatus() == CourseStatus.PUBLISHED)
+                .orElse(true);
+        return fetchChapterQuizSummaries(chapterId, publishedOnly);
+    }
+
+    private List<PublicQuizSummaryResponse> fetchChapterQuizSummaries(UUID chapterId, boolean publishedOnly) {
+        if (chapterId == null) {
+            return Collections.emptyList();
+        }
+        try {
+            AssessmentChapterQuizzesResponse response = assessmentClient.getQuizzesByChapter(chapterId);
+            if (response == null || response.quizzes() == null) {
+                return Collections.emptyList();
+            }
+            return response.quizzes().stream()
+                    .filter(item -> item != null && (!publishedOnly || item.status() == null || "PUBLISHED".equalsIgnoreCase(item.status())))
+                    .map(item -> new PublicQuizSummaryResponse(
+                            item.quizId(),
+                            item.title(),
+                            item.status(),
+                            item.totalQuestions(),
+                            item.durationMinutes()
+                    ))
+                    .toList();
+        } catch (Exception ex) {
+            log.warn("Failed to fetch quizzes from assessment-service for chapterId={}: {}", chapterId, ex.getMessage());
+            return Collections.emptyList();
+        }
     }
 
     private CoursePublicSummaryResponse mapToPublicSummaryResponse(Course course, Category category) {

@@ -3,9 +3,8 @@ package vn.edu.lms.course.client;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import vn.edu.lms.course.dto.course.publicbrowse.PublicQuizSummaryResponse;
+import vn.edu.lms.course.dto.internal.AssessmentChapterQuizzesResponse;
 
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -13,11 +12,11 @@ import java.util.UUID;
  */
 @FeignClient(
         name = "assessment-service",
-        url = "${app.services.assessment-url:http://localhost:8085}",
+        url = "${app.services.assessment-url:http://localhost:8084}",
         fallback = AssessmentClientFallback.class
 )
 public interface AssessmentClient {
 
     @GetMapping("/internal/quizzes/by-chapter/{chapterId}")
-    List<PublicQuizSummaryResponse> getQuizzesByChapter(@PathVariable("chapterId") UUID chapterId);
+    AssessmentChapterQuizzesResponse getQuizzesByChapter(@PathVariable("chapterId") UUID chapterId);
 }
