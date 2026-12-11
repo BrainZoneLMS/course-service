@@ -12,10 +12,8 @@ import vn.edu.lms.course.domain.entity.Chapter;
 import vn.edu.lms.course.domain.entity.Course;
 import vn.edu.lms.course.domain.entity.CourseDraft;
 import vn.edu.lms.course.domain.entity.Lesson;
-import vn.edu.lms.course.domain.entity.OutboxEvent;
 import vn.edu.lms.course.domain.enums.CourseStatus;
 import vn.edu.lms.course.domain.enums.DraftStatus;
-import vn.edu.lms.course.domain.enums.OutboxStatus;
 import vn.edu.lms.course.dto.instructor.CourseDraftResponse;
 import vn.edu.lms.course.dto.instructor.CourseDraftSubmitReviewRequest;
 import vn.edu.lms.course.dto.instructor.CourseDraftUpdateRequest;
@@ -25,8 +23,8 @@ import vn.edu.lms.course.repository.ChapterRepository;
 import vn.edu.lms.course.repository.CourseDraftRepository;
 import vn.edu.lms.course.repository.CourseRepository;
 import vn.edu.lms.course.repository.LessonRepository;
-import vn.edu.lms.course.repository.OutboxEventRepository;
 import vn.edu.lms.course.service.CourseDraftService;
+import vn.edu.lms.course.service.CourseOutboxEventHelper;
 
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -41,7 +39,7 @@ public class CourseDraftServiceImpl implements CourseDraftService {
     private final ChapterRepository chapterRepository;
     private final LessonRepository lessonRepository;
     private final CourseDraftRepository courseDraftRepository;
-    private final OutboxEventRepository outboxEventRepository;
+    private final CourseOutboxEventHelper courseOutboxEventHelper;
     private final ObjectMapper objectMapper;
 
     private static final List<DraftStatus> ACTIVE_STATUSES = List.of(
@@ -177,38 +175,13 @@ public class CourseDraftServiceImpl implements CourseDraftService {
 
         // Transactional Outbox Event: COURSE_SUBMITTED
         Map<String, Object> innerPayload = new LinkedHashMap<>();
-        innerPayload.put("courseId", courseId);
         innerPayload.put("title", course.getTitle());
-        innerPayload.put("instructorId", instructorId);
         innerPayload.put("submissionType", "UPDATE_DRAFT");
         innerPayload.put("draftId", saved.getDraftId());
         innerPayload.put("changeSummary", saved.getChangeSummary());
-
-        Map<String, Object> envelope = new LinkedHashMap<>();
-        envelope.put("eventId", UUID.randomUUID().toString());
-        envelope.put("eventType", "COURSE_SUBMITTED");
-        envelope.put("timestamp", OffsetDateTime.now().toString());
-        envelope.put("correlationId", UUID.randomUUID().toString());
-        envelope.put("producer", "course-service");
-        envelope.put("version", "1.0");
-        envelope.put("payload", innerPayload);
-
-        String envelopeJson;
-        try {
-            envelopeJson = objectMapper.writeValueAsString(envelope);
-        } catch (JsonProcessingException e) {
-            throw new RuntimeException("Lỗi tuần tự hóa OutboxEvent", e);
-        }
-
-        OutboxEvent outboxEvent = OutboxEvent.builder()
-                .aggregateType("COURSE")
-                .aggregateId(courseId)
-                .eventType("COURSE_SUBMITTED")
-                .payload(envelopeJson)
-                .status(OutboxStatus.PENDING)
-                .build();
-
-        outboxEventRepository.save(outboxEvent);
+        courseOutboxEventHelper.emitCourseEvent(
+                courseId, instructorId, course.getTitle(), "COURSE_SUBMITTED", innerPayload
+        );
 
         log.info("Submitted shadow draft id={} for review on course {}", saved.getDraftId(), courseId);
         return mapToResponse(saved);

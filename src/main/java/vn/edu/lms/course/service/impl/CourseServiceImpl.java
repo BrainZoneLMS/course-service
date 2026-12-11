@@ -12,9 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.lms.course.domain.entity.Chapter;
 import vn.edu.lms.course.domain.entity.Course;
 import vn.edu.lms.course.domain.entity.Lesson;
-import vn.edu.lms.course.domain.entity.OutboxEvent;
 import vn.edu.lms.course.domain.enums.CourseStatus;
-import vn.edu.lms.course.domain.enums.OutboxStatus;
 import vn.edu.lms.course.dto.instructor.chapter.ChapterResponse;
 import vn.edu.lms.course.dto.instructor.course.*;
 import vn.edu.lms.course.dto.lesson.LessonResponse;
@@ -28,8 +26,8 @@ import vn.edu.lms.course.repository.CategoryRepository;
 import vn.edu.lms.course.repository.ChapterRepository;
 import vn.edu.lms.course.repository.CourseRepository;
 import vn.edu.lms.course.repository.LessonRepository;
-import vn.edu.lms.course.repository.OutboxEventRepository;
 import vn.edu.lms.course.repository.specification.CourseSpecifications;
+import vn.edu.lms.course.service.CourseOutboxEventHelper;
 import vn.edu.lms.course.service.CourseService;
 import vn.edu.lms.course.service.MinioStorageService;
 import vn.edu.lms.course.domain.entity.Category;
@@ -57,7 +55,7 @@ public class CourseServiceImpl implements CourseService {
     private final CategoryRepository categoryRepository;
     private final ChapterRepository chapterRepository;
     private final LessonRepository lessonRepository;
-    private final OutboxEventRepository outboxEventRepository;
+    private final CourseOutboxEventHelper courseOutboxEventHelper;
     private final CourseMapper courseMapper;
     private final ObjectMapper objectMapper;
     private final MinioStorageService minioStorageService;
@@ -256,32 +254,14 @@ public class CourseServiceImpl implements CourseService {
 
         // Transactional Outbox Event: COURSE_SUBMITTED
         Map<String, Object> innerPayload = new LinkedHashMap<>();
-        innerPayload.put("courseId", courseId);
         innerPayload.put("title", course.getTitle());
-        innerPayload.put("instructorId", course.getInstructorId());
         innerPayload.put("submissionType", "INITIAL_CREATION");
         innerPayload.put("totalChapters", course.getTotalChapters());
         innerPayload.put("totalLessons", course.getTotalLessons());
         innerPayload.put("totalDurationSeconds", course.getTotalDurationSeconds());
-
-        Map<String, Object> envelope = new LinkedHashMap<>();
-        envelope.put("eventId", UUID.randomUUID().toString());
-        envelope.put("eventType", "COURSE_SUBMITTED");
-        envelope.put("timestamp", OffsetDateTime.now().toString());
-        envelope.put("correlationId", UUID.randomUUID().toString());
-        envelope.put("producer", "course-service");
-        envelope.put("version", "1.0");
-        envelope.put("payload", innerPayload);
-
-        OutboxEvent outboxEvent = OutboxEvent.builder()
-                .aggregateType("COURSE")
-                .aggregateId(courseId)
-                .eventType("COURSE_SUBMITTED")
-                .payload(writeJsonString(envelope))
-                .status(OutboxStatus.PENDING)
-                .build();
-
-        outboxEventRepository.save(outboxEvent);
+        courseOutboxEventHelper.emitCourseEvent(
+                courseId, course.getInstructorId(), course.getTitle(), "COURSE_SUBMITTED", innerPayload
+        );
 
         log.info("Course {} successfully submitted for review by instructor {}", courseId, instructorId);
         return new CourseSubmitReviewResponse(

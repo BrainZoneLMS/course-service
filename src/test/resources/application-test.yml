@@ -24,4 +24,5 @@ minio:
 
 app:
   services:
+    auth-url: http://localhost:8081
     assessment-url: http://localhost:8085
