@@ -25,6 +25,7 @@ import vn.edu.lms.course.exception.CourseErrorCode;
 import vn.edu.lms.course.exception.ResourceNotFoundException;
 import vn.edu.lms.course.repository.*;
 import vn.edu.lms.course.service.CourseModerationService;
+import vn.edu.lms.course.service.CourseOutboxEventHelper;
 import vn.edu.lms.course.util.SlugUtils;
 
 import java.time.OffsetDateTime;
@@ -42,7 +43,7 @@ public class CourseModerationServiceImpl implements CourseModerationService {
     private final LessonRepository lessonRepository;
     private final CategoryRepository categoryRepository;
     private final CourseDraftRepository courseDraftRepository;
-    private final OutboxEventRepository outboxEventRepository;
+    private final CourseOutboxEventHelper courseOutboxEventHelper;
     private final ObjectMapper objectMapper;
 
     private static final int DEFAULT_PAGE_SIZE = 10;
@@ -132,14 +133,14 @@ public class CourseModerationServiceImpl implements CourseModerationService {
 
         // Transactional Outbox Event: COURSE_APPROVED
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("courseId", courseId);
         payload.put("title", saved.getTitle());
         payload.put("slug", saved.getSlug());
-        payload.put("instructorId", saved.getInstructorId());
         payload.put("approvedBy", adminId);
         payload.put("publishedAt", now.toString());
         payload.put("price", saved.getPrice());
-        emitOutboxEvent(courseId, "COURSE_APPROVED", payload);
+        courseOutboxEventHelper.emitCourseEvent(
+                courseId, saved.getInstructorId(), saved.getTitle(), "COURSE_APPROVED", payload
+        );
 
         log.info("Successfully approved course {} to PUBLISHED by admin {}", courseId, adminId);
         return mapToCourseModerationResponse(saved, null, "Khóa học đã được phê duyệt và xuất bản thành công.");
@@ -169,12 +170,13 @@ public class CourseModerationServiceImpl implements CourseModerationService {
 
         // Transactional Outbox Event: COURSE_REJECTED
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("courseId", courseId);
         payload.put("title", saved.getTitle());
-        payload.put("instructorId", saved.getInstructorId());
+        payload.put("reason", reason.trim());
         payload.put("rejectionReason", reason.trim());
         payload.put("rejectedBy", adminId);
-        emitOutboxEvent(courseId, "COURSE_REJECTED", payload);
+        courseOutboxEventHelper.emitCourseEvent(
+                courseId, saved.getInstructorId(), saved.getTitle(), "COURSE_REJECTED", payload
+        );
 
         log.info("Course {} rejected back to DRAFT with reason by admin {}", courseId, adminId);
         return CourseModerationResponse.builder()
@@ -418,15 +420,14 @@ public class CourseModerationServiceImpl implements CourseModerationService {
 
         // 8. Emit COURSE_UPDATED Outbox Event
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("courseId", courseId);
-        payload.put("courseTitle", course.getTitle());
-        payload.put("instructorId", course.getInstructorId());
         payload.put("changeSummary", savedDraft.getChangeSummary());
         payload.put("newTotalLessons", totalLessons);
         payload.put("newTotalDurationSeconds", totalDuration);
         payload.put("addedLessonIds", addedLessonIds);
         payload.put("removedLessonIds", removedLessonIds);
-        emitOutboxEvent(courseId, "COURSE_UPDATED", payload);
+        courseOutboxEventHelper.emitCourseEvent(
+                courseId, course.getInstructorId(), course.getTitle(), "COURSE_UPDATED", payload
+        );
 
         log.info("Atomic Swap successfully executed for course {}, addedLessons={}, removedLessons={}",
                 courseId, addedLessonIds.size(), removedLessonIds.size());
@@ -473,12 +474,13 @@ public class CourseModerationServiceImpl implements CourseModerationService {
 
         // Transactional Outbox Event: COURSE_REJECTED
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("courseId", courseId);
         payload.put("title", course.getTitle());
-        payload.put("instructorId", course.getInstructorId());
+        payload.put("reason", reason.trim());
         payload.put("rejectionReason", reason.trim());
         payload.put("rejectedBy", adminId);
-        emitOutboxEvent(courseId, "COURSE_REJECTED", payload);
+        courseOutboxEventHelper.emitCourseEvent(
+                courseId, course.getInstructorId(), course.getTitle(), "COURSE_REJECTED", payload
+        );
 
         log.info("Shadow draft for course {} rejected by admin {} with 30-day retention", courseId, adminId);
 
@@ -524,12 +526,11 @@ public class CourseModerationServiceImpl implements CourseModerationService {
 
         // Transactional Outbox Event: COURSE_SUSPENDED
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("courseId", courseId);
-        payload.put("courseTitle", saved.getTitle());
-        payload.put("instructorId", saved.getInstructorId());
         payload.put("reason", reason.trim());
         payload.put("suspendedBy", adminId);
-        emitOutboxEvent(courseId, "COURSE_SUSPENDED", payload);
+        courseOutboxEventHelper.emitCourseEvent(
+                courseId, saved.getInstructorId(), saved.getTitle(), "COURSE_SUSPENDED", payload
+        );
 
         log.info("Course {} suspended by admin {}", courseId, adminId);
 
@@ -563,12 +564,12 @@ public class CourseModerationServiceImpl implements CourseModerationService {
 
         // Transactional Outbox Event: COURSE_APPROVED / COURSE_UNSUSPENDED
         Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("courseId", courseId);
         payload.put("title", saved.getTitle());
-        payload.put("instructorId", saved.getInstructorId());
         payload.put("approvedBy", adminId);
         payload.put("publishedAt", saved.getPublishedAt() != null ? saved.getPublishedAt().toString() : now.toString());
-        emitOutboxEvent(courseId, "COURSE_APPROVED", payload);
+        courseOutboxEventHelper.emitCourseEvent(
+                courseId, saved.getInstructorId(), saved.getTitle(), "COURSE_APPROVED", payload
+        );
 
         log.info("Course {} unsuspended back to PUBLISHED by admin {}", courseId, adminId);
 
@@ -580,32 +581,6 @@ public class CourseModerationServiceImpl implements CourseModerationService {
                 .updatedAt(now)
                 .message("Khóa học đã được phục hồi xuất bản thành công.")
                 .build();
-    }
-
-    private void emitOutboxEvent(UUID aggregateId, String eventType, Map<String, Object> payload) {
-        Map<String, Object> envelope = new LinkedHashMap<>();
-        envelope.put("eventId", UUID.randomUUID().toString());
-        envelope.put("eventType", eventType);
-        envelope.put("timestamp", OffsetDateTime.now().toString());
-        envelope.put("correlationId", UUID.randomUUID().toString());
-        envelope.put("producer", "course-service");
-        envelope.put("version", "1.0");
-        envelope.put("payload", payload);
-
-        try {
-            String envelopeJson = objectMapper.writeValueAsString(envelope);
-            OutboxEvent outboxEvent = OutboxEvent.builder()
-                    .aggregateType("COURSE")
-                    .aggregateId(aggregateId)
-                    .eventType(eventType)
-                    .payload(envelopeJson)
-                    .status(OutboxStatus.PENDING)
-                    .build();
-            outboxEventRepository.save(outboxEvent);
-            log.debug("Emitted outbox event: type={}, aggregateId={}", eventType, aggregateId);
-        } catch (JsonProcessingException e) {
-            throw new RuntimeException("Lỗi tuần tự hóa OutboxEvent payload", e);
-        }
     }
 
     private CourseDraftSnapshotPayload buildLiveSnapshot(Course course) {

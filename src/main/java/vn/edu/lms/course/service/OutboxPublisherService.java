@@ -1,6 +1,8 @@
 package vn.edu.lms.course.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.amqp.core.Message;
+import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,12 +13,14 @@ import vn.edu.lms.course.domain.entity.OutboxEvent;
 import vn.edu.lms.course.domain.enums.OutboxStatus;
 import vn.edu.lms.course.repository.OutboxEventRepository;
 
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.Date;
 import java.util.List;
 
 /**
  * Service xuất bản sự kiện giao dịch định kỳ qua Transactional Outbox Pattern (ADR-002).
- * Quét các bản ghi outbox_events ở trạng thái PENDING và đẩy lên RabbitMQ Topic Exchange `course.events.exchange`.
+ * Quét các bản ghi outbox_events ở trạng thái PENDING và đẩy lên RabbitMQ Topic Exchange `lms.events`.
  * Sử dụng ObjectProvider<RabbitTemplate> để hoạt động an toàn và độc lập ngay cả khi chạy test trong môi trường không có broker.
  */
 @Slf4j
@@ -26,8 +30,8 @@ public class OutboxPublisherService {
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectProvider<RabbitTemplate> rabbitTemplateProvider;
 
-    @Value("${app.rabbitmq.exchange:course.events.exchange}")
-    private String exchangeName = "course.events.exchange";
+    @Value("${app.rabbitmq.exchange:lms.events}")
+    private String exchangeName = "lms.events";
 
     public OutboxPublisherService(
             OutboxEventRepository outboxEventRepository,
@@ -57,7 +61,24 @@ public class OutboxPublisherService {
             String routingKey = resolveRoutingKey(event.getEventType());
             try {
                 if (rabbitTemplate != null) {
-                    rabbitTemplate.convertAndSend(exchangeName, routingKey, event.getPayload());
+                    MessageProperties properties = new MessageProperties();
+                    properties.setContentType(MessageProperties.CONTENT_TYPE_JSON);
+                    properties.setContentEncoding(StandardCharsets.UTF_8.name());
+                    if (event.getId() != null) {
+                        properties.setMessageId(event.getId().toString());
+                    }
+                    if (event.getCreatedAt() != null) {
+                        properties.setTimestamp(Date.from(event.getCreatedAt().toInstant()));
+                    }
+                    properties.setHeader("aggregateType", event.getAggregateType());
+                    if (event.getAggregateId() != null) {
+                        properties.setHeader("aggregateId", event.getAggregateId().toString());
+                    }
+                    properties.setHeader("eventType", event.getEventType());
+
+                    byte[] body = (event.getPayload() != null ? event.getPayload() : "{}")
+                            .getBytes(StandardCharsets.UTF_8);
+                    rabbitTemplate.send(exchangeName, routingKey, new Message(body, properties));
                     log.info("Published outbox event id={} type={} routingKey={} to exchange={}",
                             event.getId(), event.getEventType(), routingKey, exchangeName);
                 } else {
@@ -79,19 +100,20 @@ public class OutboxPublisherService {
     }
 
     /**
-     * Ánh xạ EventType sang Routing Key chuẩn hóa: course.events.<action>
+     * Ánh xạ EventType sang Routing Key chuẩn hóa khớp với Notification Service:
+     * course.moderation.# và course.content.updated
      */
     public String resolveRoutingKey(String eventType) {
         if (eventType == null) {
-            return "course.events.unknown";
+            return "course.moderation.unknown";
         }
         return switch (eventType) {
-            case "COURSE_SUBMITTED" -> "course.events.submitted";
-            case "COURSE_APPROVED" -> "course.events.approved";
-            case "COURSE_UPDATED" -> "course.events.updated";
-            case "COURSE_REJECTED" -> "course.events.rejected";
-            case "COURSE_SUSPENDED" -> "course.events.suspended";
-            default -> "course.events." + eventType.toLowerCase().replace('_', '.');
+            case "COURSE_SUBMITTED" -> "course.moderation.submitted";
+            case "COURSE_APPROVED" -> "course.moderation.approved";
+            case "COURSE_REJECTED" -> "course.moderation.rejected";
+            case "COURSE_SUSPENDED" -> "course.moderation.suspended";
+            case "COURSE_UPDATED" -> "course.content.updated";
+            default -> "course.moderation." + eventType.toLowerCase().replace('_', '.');
         };
     }
 
