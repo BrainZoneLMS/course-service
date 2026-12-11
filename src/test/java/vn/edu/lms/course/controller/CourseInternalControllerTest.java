@@ -10,10 +10,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.lms.course.client.AssessmentClient;
 import vn.edu.lms.course.domain.entity.Chapter;
 import vn.edu.lms.course.domain.entity.Course;
 import vn.edu.lms.course.domain.entity.Lesson;
 import vn.edu.lms.course.domain.enums.*;
+import vn.edu.lms.course.dto.internal.AssessmentChapterQuizzesResponse;
+import vn.edu.lms.course.dto.internal.AssessmentChapterQuizzesResponse.AssessmentQuizSummaryItem;
 import vn.edu.lms.course.exception.CourseErrorCode;
 import vn.edu.lms.course.repository.ChapterRepository;
 import vn.edu.lms.course.repository.CourseRepository;
@@ -52,6 +55,9 @@ class CourseInternalControllerTest {
 
     @MockBean
     private MinioStorageService minioStorageService;
+
+    @MockBean
+    private AssessmentClient assessmentClient;
 
     // =========================================================================
     // API-45: GET /internal/courses/{id} (Legacy mock fallback & live metadata)
@@ -255,6 +261,60 @@ class CourseInternalControllerTest {
                 .andExpect(jsonPath("$.chapters[0].lessons[1].durationSeconds").value(300))
                 .andExpect(jsonPath("$.chapters[1].title").value("Chương 2: Nâng cao"))
                 .andExpect(jsonPath("$.chapters[1].sortOrder").value(2));
+    }
+
+    @Test
+    @DisplayName("API-42: GET /internal/courses/{id}/structure - Khóa học PUBLISHED kèm quiz sẽ nhúng các quiz PUBLISHED vào từng chapter")
+    void getCourseStructure_WhenChaptersHaveQuizzes_IncludesOnlyPublishedQuizzes() throws Exception {
+        Course course = courseRepository.save(Course.builder()
+                .instructorId(UUID.randomUUID())
+                .categoryId(UUID.randomUUID())
+                .title("Khóa học có bài kiểm tra")
+                .slug("khoa-hoc-co-bai-kiem-tra-" + System.currentTimeMillis())
+                .price(BigDecimal.ZERO)
+                .isFree(true)
+                .level(CourseLevel.BEGINNER)
+                .learningMode(LearningMode.SEQUENTIAL)
+                .status(CourseStatus.PUBLISHED)
+                .totalChapters(1)
+                .totalLessons(1)
+                .totalDurationSeconds(300)
+                .build());
+
+        Chapter chapter = chapterRepository.save(Chapter.builder()
+                .courseId(course.getCourseId())
+                .title("Chương 1")
+                .sortOrder(1)
+                .totalDurationSeconds(300)
+                .build());
+
+        lessonRepository.save(Lesson.builder()
+                .chapterId(chapter.getChapterId())
+                .title("Bài 1")
+                .lessonType(LessonType.VIDEO)
+                .sortOrder(1)
+                .videoDurationSeconds(300)
+                .isFreePreview(false)
+                .videoStatus(VideoStatus.READY)
+                .build());
+
+        UUID publishedQuizId = UUID.randomUUID();
+        UUID draftQuizId = UUID.randomUUID();
+        when(assessmentClient.getQuizzesByChapter(chapter.getChapterId()))
+                .thenReturn(new AssessmentChapterQuizzesResponse(
+                        chapter.getChapterId(),
+                        java.util.List.of(
+                                new AssessmentQuizSummaryItem(publishedQuizId, "Quiz 1", "PUBLISHED", 15, BigDecimal.valueOf(70), 10, BigDecimal.TEN),
+                                new AssessmentQuizSummaryItem(draftQuizId, "Quiz Nháp", "DRAFT", 10, BigDecimal.valueOf(70), 5, BigDecimal.TEN)
+                        )
+                ));
+
+        mockMvc.perform(get("/internal/courses/{id}/structure", course.getCourseId())
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.chapters[0].quizzes", hasSize(1)))
+                .andExpect(jsonPath("$.chapters[0].quizzes[0].quizId").value(publishedQuizId.toString()))
+                .andExpect(jsonPath("$.chapters[0].quizzes[0].title").value("Quiz 1"));
     }
 
     @Test

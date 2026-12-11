@@ -28,8 +28,18 @@ public record CourseStructureResponse(
             UUID chapterId,
             String title,
             Integer sortOrder,
-            List<LessonStructureResponse> lessons
-    ) {}
+            List<LessonStructureResponse> lessons,
+            List<QuizStructureResponse> quizzes
+    ) {
+        public ChapterStructureResponse(
+                UUID chapterId,
+                String title,
+                Integer sortOrder,
+                List<LessonStructureResponse> lessons
+        ) {
+            this(chapterId, title, sortOrder, lessons, List.of());
+        }
+    }
 
     /**
      * Cấu trúc bài học cấp 2 trong đề cương.
@@ -42,5 +52,17 @@ public record CourseStructureResponse(
             Integer sortOrder,
             Integer durationSeconds,
             Boolean isFreePreview
+    ) {}
+
+    /**
+     * Cấu trúc bài kiểm tra Quiz gắn theo chương mục trong đề cương.
+     */
+    @Builder
+    public record QuizStructureResponse(
+            UUID quizId,
+            String title,
+            String status,
+            Integer durationMinutes,
+            Integer totalQuestions
     ) {}
 }

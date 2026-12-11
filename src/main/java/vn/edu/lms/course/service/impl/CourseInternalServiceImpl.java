@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.lms.course.client.AssessmentClient;
 import vn.edu.lms.course.domain.entity.Chapter;
 import vn.edu.lms.course.domain.entity.Course;
 import vn.edu.lms.course.domain.entity.Lesson;
@@ -12,6 +13,7 @@ import vn.edu.lms.course.domain.enums.*;
 import vn.edu.lms.course.dto.internal.*;
 import vn.edu.lms.course.dto.internal.CourseStructureResponse.ChapterStructureResponse;
 import vn.edu.lms.course.dto.internal.CourseStructureResponse.LessonStructureResponse;
+import vn.edu.lms.course.dto.internal.CourseStructureResponse.QuizStructureResponse;
 import vn.edu.lms.course.exception.CourseErrorCode;
 import vn.edu.lms.course.exception.InvalidFileException;
 import vn.edu.lms.course.exception.ResourceNotFoundException;
@@ -40,6 +42,7 @@ public class CourseInternalServiceImpl implements CourseInternalService {
     private final LessonRepository lessonRepository;
     private final CourseMapper courseMapper;
     private final MinioStorageService minioStorageService;
+    private final AssessmentClient assessmentClient;
 
     @Override
     public CourseStructureResponse getCourseStructure(UUID courseId) {
@@ -72,6 +75,8 @@ public class CourseInternalServiceImpl implements CourseInternalService {
         Map<UUID, List<Lesson>> lessonMap = allLessons.stream()
                 .collect(Collectors.groupingBy(Lesson::getChapterId, LinkedHashMap::new, Collectors.toList()));
 
+        boolean publishedOnly = course.getStatus() == CourseStatus.PUBLISHED;
+
         List<ChapterStructureResponse> chapterResponses = chapters.stream()
                 .map(chapter -> {
                     List<Lesson> lessons = lessonMap.getOrDefault(chapter.getChapterId(), Collections.emptyList());
@@ -93,11 +98,14 @@ public class CourseInternalServiceImpl implements CourseInternalService {
                             })
                             .toList();
 
+                    List<QuizStructureResponse> quizResponses = fetchChapterQuizzes(chapter.getChapterId(), publishedOnly);
+
                     return ChapterStructureResponse.builder()
                             .chapterId(chapter.getChapterId())
                             .title(chapter.getTitle())
                             .sortOrder(chapter.getSortOrder())
                             .lessons(lessonResponses)
+                            .quizzes(quizResponses)
                             .build();
                 })
                 .toList();
@@ -117,6 +125,32 @@ public class CourseInternalServiceImpl implements CourseInternalService {
                 .totalDurationSeconds(totalDurationSeconds)
                 .chapters(chapterResponses)
                 .build();
+    }
+
+    private List<QuizStructureResponse> fetchChapterQuizzes(UUID chapterId, boolean publishedOnly) {
+        if (chapterId == null) {
+            return Collections.emptyList();
+        }
+        try {
+            AssessmentChapterQuizzesResponse response = assessmentClient.getQuizzesByChapter(chapterId);
+            if (response == null || response.quizzes() == null) {
+                return Collections.emptyList();
+            }
+            return response.quizzes().stream()
+                    .filter(item -> item != null && item.quizId() != null
+                            && (!publishedOnly || item.status() == null || "PUBLISHED".equalsIgnoreCase(item.status())))
+                    .map(item -> QuizStructureResponse.builder()
+                            .quizId(item.quizId())
+                            .title(item.title())
+                            .status(item.status())
+                            .durationMinutes(item.durationMinutes())
+                            .totalQuestions(item.totalQuestions())
+                            .build())
+                    .toList();
+        } catch (Exception ex) {
+            log.warn("API-42: Failed to fetch chapter quizzes for chapterId={}: {}", chapterId, ex.getMessage());
+            return Collections.emptyList();
+        }
     }
 
     @Override
