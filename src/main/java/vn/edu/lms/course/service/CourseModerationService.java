@@ -2,6 +2,7 @@ package vn.edu.lms.course.service;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import vn.edu.lms.course.dto.response.AdminCourseMetricsResponse;
 import vn.edu.lms.course.dto.response.CourseDraftDiffResponse;
 import vn.edu.lms.course.dto.response.CourseModerationResponse;
 import vn.edu.lms.course.dto.response.ShadowDraftModerationResponse;
@@ -58,4 +59,9 @@ public interface CourseModerationService {
      * API-41: Phục hồi khóa học đang SUSPENDED trở lại trạng thái PUBLISHED.
      */
     CourseModerationResponse unsuspendCourse(UUID courseId, UUID adminId);
+
+    /**
+     * Lấy số liệu tổng hợp khóa học và danh sách khóa học hiệu suất cao cho Admin Dashboard.
+     */
+    AdminCourseMetricsResponse getAdminCourseMetrics();
 }
