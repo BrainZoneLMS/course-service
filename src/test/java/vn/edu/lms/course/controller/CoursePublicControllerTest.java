@@ -475,4 +475,44 @@ class CoursePublicControllerTest {
                     .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.LESSON_NOT_FOUND));
         }
     }
+
+    // =========================================================================
+    // SUGGESTED SEARCH KEYWORDS (GET /api/v1/courses/suggested-keywords)
+    // =========================================================================
+    @Nested
+    @DisplayName("Public Suggested Search Keywords")
+    class GetSuggestedKeywordsTests {
+
+        @Test
+        @DisplayName("TC-PUB-16: Trả về từ khóa gợi ý từ các khóa học PUBLISHED, bỏ qua DRAFT và tôn trọng limit")
+        void getSuggestedKeywords_ReturnsPublishedMatchingSkills() throws Exception {
+            publishedCourse.setSkillsGained("[\"Spring Boot\", \"Microservices\", \"UnrelatedSkill\"]");
+            publishedCourse.setToolsUsed("[\"Java 21\"]");
+            courseRepository.saveAndFlush(publishedCourse);
+
+            draftCourse.setSkillsGained("[\"SecretDraftSkill\"]");
+            courseRepository.saveAndFlush(draftCourse);
+
+            mockMvc.perform(get("/api/v1/courses/suggested-keywords")
+                            .param("limit", "3")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(3)))
+                    .andExpect(jsonPath("$", hasItems("Spring Boot", "Microservices", "Java 21")))
+                    .andExpect(jsonPath("$", not(hasItem("SecretDraftSkill"))))
+                    .andExpect(jsonPath("$", not(hasItem("UnrelatedSkill"))));
+        }
+
+        @Test
+        @DisplayName("TC-PUB-17: Khi không có khóa học PUBLISHED trả về mảng rỗng")
+        void getSuggestedKeywords_NoPublishedCourses_ReturnsEmptyList() throws Exception {
+            courseRepository.deleteAll();
+            courseRepository.flush();
+
+            mockMvc.perform(get("/api/v1/courses/suggested-keywords")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(0)));
+        }
+    }
 }
