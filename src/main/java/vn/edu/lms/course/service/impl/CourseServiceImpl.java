@@ -60,6 +60,7 @@ public class CourseServiceImpl implements CourseService {
     private final ObjectMapper objectMapper;
     private final MinioStorageService minioStorageService;
     private final vn.edu.lms.course.client.AssessmentClient assessmentClient;
+    private final org.springframework.beans.factory.ObjectProvider<vn.edu.lms.course.client.AuthClient> authClientProvider;
 
     @Override
     @Transactional
@@ -361,7 +362,21 @@ public class CourseServiceImpl implements CourseService {
                 categoryRepository.findAllById(resolvedCatIds).stream()
                         .collect(Collectors.toMap(Category::getCategoryId, java.util.function.Function.identity()));
 
-        return coursePage.map(course -> mapToPublicSummaryResponse(course, categoryMap.get(course.getCategoryId())));
+        // Batch resolve unique instructor names/avatars via auth-service (1 call per distinct instructor)
+        Set<UUID> instructorIds = coursePage.getContent().stream()
+                .map(Course::getInstructorId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<UUID, InstructorSummaryResponse> instructorMap = new HashMap<>();
+        for (UUID instId : instructorIds) {
+            instructorMap.put(instId, resolveInstructorSummary(instId));
+        }
+
+        return coursePage.map(course -> mapToPublicSummaryResponse(
+                course,
+                categoryMap.get(course.getCategoryId()),
+                instructorMap.get(course.getInstructorId())
+        ));
     }
 
     @Override
@@ -648,18 +663,46 @@ public class CourseServiceImpl implements CourseService {
         }
     }
 
-    private CoursePublicSummaryResponse mapToPublicSummaryResponse(Course course, Category category) {
+    private InstructorSummaryResponse resolveInstructorSummary(UUID instructorId) {
+        if (instructorId == null) {
+            return new InstructorSummaryResponse(null, "Giảng viên", null);
+        }
+        try {
+            vn.edu.lms.course.client.AuthClient authClient = authClientProvider != null
+                    ? authClientProvider.getIfAvailable()
+                    : null;
+            if (authClient != null) {
+                vn.edu.lms.course.dto.internal.AuthUserApiResponse response = authClient.getUserById(instructorId);
+                if (response != null && response.data() != null) {
+                    String name = response.data().fullName();
+                    if (name == null || name.isBlank()) {
+                        name = response.data().userName();
+                    }
+                    if (name != null && !name.isBlank()) {
+                        return new InstructorSummaryResponse(instructorId, name.trim(), response.data().avatarUrl());
+                    }
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to resolve instructor info from auth-service for instructorId={}: {}", instructorId, ex.getMessage());
+        }
+        return new InstructorSummaryResponse(instructorId, "Giảng viên", null);
+    }
+
+    private CoursePublicSummaryResponse mapToPublicSummaryResponse(
+            Course course,
+            Category category,
+            InstructorSummaryResponse resolvedInstructor
+    ) {
         CategorySummaryResponse catSummary = category != null
                 ? new CategorySummaryResponse(category.getCategoryId(), category.getName(), category.getSlug())
                 : (course.getCategoryId() != null
                     ? new CategorySummaryResponse(course.getCategoryId(), "Chưa phân loại", "uncategorized")
                     : null);
 
-        InstructorSummaryResponse instructorSummary = new InstructorSummaryResponse(
-                course.getInstructorId(),
-                "Giảng viên",
-                null
-        );
+        InstructorSummaryResponse instructorSummary = resolvedInstructor != null
+                ? resolvedInstructor
+                : new InstructorSummaryResponse(course.getInstructorId(), "Giảng viên", null);
 
         return new CoursePublicSummaryResponse(
                 course.getCourseId(),
