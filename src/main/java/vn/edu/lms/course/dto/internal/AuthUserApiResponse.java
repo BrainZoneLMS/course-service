@@ -17,6 +17,7 @@ public record AuthUserApiResponse(
             UUID userId,
             String email,
             String fullName,
-            String userName
+            String userName,
+            String avatarUrl
     ) {}
 }
