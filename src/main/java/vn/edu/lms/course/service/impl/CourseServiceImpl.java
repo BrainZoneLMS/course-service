@@ -677,6 +677,151 @@ public class CourseServiceImpl implements CourseService {
                 catSummary
         );
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> getSuggestedKeywords(int limit) {
+        int safeLimit = Math.min(Math.max(limit, 1), 20);
+        List<Course> published = new ArrayList<>(courseRepository.findByStatusAndDeletedAtIsNull(CourseStatus.PUBLISHED));
+        if (published.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        published.sort(Comparator
+                .comparingInt((Course c) -> c.getEnrolledCount() != null ? c.getEnrolledCount() : 0)
+                .thenComparing(c -> c.getRatingAvg() != null ? c.getRatingAvg() : java.math.BigDecimal.ZERO)
+                .reversed());
+
+        // Precompute searchable text matching CourseSpecifications.publicExplore (title + shortDescription)
+        List<String> searchableTexts = new ArrayList<>(published.size());
+        Set<UUID> categoryIds = new HashSet<>();
+        for (Course course : published) {
+            String title = course.getTitle() != null ? course.getTitle() : "";
+            String shortDesc = course.getShortDescription() != null ? course.getShortDescription() : "";
+            searchableTexts.add((title + " " + shortDesc).toLowerCase(Locale.ROOT));
+            if (course.getCategoryId() != null) {
+                categoryIds.add(course.getCategoryId());
+            }
+        }
+
+        Map<String, String> candidates = new LinkedHashMap<>();
+        for (Course course : published) {
+            collectCandidateKeywords(parseJsonStringList(course.getSkillsGained()), candidates);
+            collectCandidateKeywords(parseJsonStringList(course.getToolsUsed()), candidates);
+        }
+
+        if (!categoryIds.isEmpty()) {
+            List<Category> categories = categoryRepository.findAllById(categoryIds);
+            for (Category category : categories) {
+                if (Boolean.TRUE.equals(category.getIsActive()) && category.getName() != null) {
+                    collectCandidateKeywords(List.of(category.getName()), candidates);
+                }
+            }
+        }
+
+        record ScoredKeyword(String label, int matchCount, long totalEnrolled) {}
+        List<ScoredKeyword> scored = new ArrayList<>();
+
+        for (Map.Entry<String, String> entry : candidates.entrySet()) {
+            String keyLower = entry.getKey();
+            int matchCount = 0;
+            long totalEnrolled = 0;
+            for (int i = 0; i < published.size(); i++) {
+                if (searchableTexts.get(i).contains(keyLower)) {
+                    matchCount++;
+                    Integer enrolled = published.get(i).getEnrolledCount();
+                    totalEnrolled += (enrolled != null ? enrolled : 0);
+                }
+            }
+            if (matchCount > 0) {
+                scored.add(new ScoredKeyword(entry.getValue(), matchCount, totalEnrolled));
+            }
+        }
+
+        scored.sort(Comparator
+                .comparingLong((ScoredKeyword s) -> s.matchCount() * 1_000L + s.totalEnrolled())
+                .reversed()
+                .thenComparingInt(s -> s.label().length())
+                .thenComparing(ScoredKeyword::label, String.CASE_INSENSITIVE_ORDER));
+
+        List<String> result = new ArrayList<>(safeLimit);
+        Set<String> seenLower = new HashSet<>();
+        for (ScoredKeyword item : scored) {
+            if (result.size() >= safeLimit) {
+                break;
+            }
+            String lower = item.label().toLowerCase(Locale.ROOT);
+            if (seenLower.add(lower)) {
+                result.add(item.label());
+            }
+        }
+
+        // Fallback: nếu chưa đủ (ví dụ khóa học chưa điền skills_gained/tools_used), lấy cụm ngắn từ tiêu đề khóa học
+        if (result.size() < safeLimit) {
+            for (Course course : published) {
+                if (result.size() >= safeLimit) {
+                    break;
+                }
+                String snippet = extractShortTitleKeyword(course.getTitle());
+                if (snippet != null && seenLower.add(snippet.toLowerCase(Locale.ROOT))) {
+                    result.add(snippet);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private void collectCandidateKeywords(List<String> rawItems, Map<String, String> target) {
+        if (rawItems == null) {
+            return;
+        }
+        for (String item : rawItems) {
+            if (item == null) {
+                continue;
+            }
+            String cleaned = item.trim();
+            if (cleaned.length() < 2 || cleaned.length() > 32) {
+                continue;
+            }
+            target.putIfAbsent(cleaned.toLowerCase(Locale.ROOT), cleaned);
+        }
+    }
+
+    private List<String> parseJsonStringList(String json) {
+        if (json == null || json.isBlank()) {
+            return Collections.emptyList();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<String>>() {});
+        } catch (JsonProcessingException ex) {
+            log.debug("Failed to parse JSON keyword array: {}", ex.getMessage());
+            return Collections.emptyList();
+        }
+    }
+
+    private String extractShortTitleKeyword(String title) {
+        if (title == null || title.isBlank()) {
+            return null;
+        }
+        String segment = title.split("[:|\\-–—]")[0].trim();
+        if (segment.length() >= 2 && segment.length() <= 24) {
+            return segment;
+        }
+        String[] words = segment.split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (String w : words) {
+            if (sb.length() + w.length() + (sb.isEmpty() ? 0 : 1) > 24) {
+                break;
+            }
+            if (!sb.isEmpty()) {
+                sb.append(' ');
+            }
+            sb.append(w);
+        }
+        String out = sb.toString().trim();
+        return out.length() >= 2 ? out : null;
+    }
 }
 
 

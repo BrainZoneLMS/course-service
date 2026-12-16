@@ -16,6 +16,7 @@ import vn.edu.lms.course.domain.enums.CourseStatus;
 import vn.edu.lms.course.domain.enums.DraftStatus;
 import vn.edu.lms.course.domain.enums.OutboxStatus;
 import vn.edu.lms.course.dto.instructor.payload.CourseDraftSnapshotPayload;
+import vn.edu.lms.course.dto.response.AdminCourseMetricsResponse;
 import vn.edu.lms.course.dto.response.CourseDraftDiffResponse;
 import vn.edu.lms.course.dto.response.CourseModerationResponse;
 import vn.edu.lms.course.dto.response.ShadowDraftModerationResponse;
@@ -797,6 +798,61 @@ public class CourseModerationServiceImpl implements CourseModerationService {
                     .newValue(newVal)
                     .build());
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminCourseMetricsResponse getAdminCourseMetrics() {
+        long totalCourses = courseRepository.countByDeletedAtIsNull();
+        long publishedCourses = courseRepository.countByStatusAndDeletedAtIsNull(CourseStatus.PUBLISHED);
+        long draftCourses = courseRepository.countByStatusAndDeletedAtIsNull(CourseStatus.DRAFT);
+        long pendingReviewCourses = courseRepository.countByStatusAndDeletedAtIsNull(CourseStatus.PENDING_REVIEW);
+        long pendingUpdateCourses = courseDraftRepository.countByStatus(DraftStatus.PENDING_UPDATE);
+        long suspendedCourses = courseRepository.countByStatusAndDeletedAtIsNull(CourseStatus.SUSPENDED);
+        long rejectedCourses = courseRepository.countByStatusAndDeletedAtIsNull(CourseStatus.REJECTED);
+        long totalEnrolledCount = courseRepository.sumTotalEnrolledCount();
+
+        List<Course> publishedList = courseRepository.findByStatusAndDeletedAtIsNull(CourseStatus.PUBLISHED);
+        Map<UUID, String> categoryMap = categoryRepository.findAll().stream()
+                .collect(Collectors.toMap(Category::getCategoryId, Category::getName, (a, b) -> a));
+
+        List<AdminCourseMetricsResponse.TopCourseItem> topCourses = publishedList.stream()
+                .sorted(Comparator.comparingInt((Course c) -> c.getEnrolledCount() != null ? c.getEnrolledCount() : 0)
+                        .reversed()
+                        .thenComparing(Course::getRatingAvg, Comparator.nullsLast(Comparator.reverseOrder())))
+                .limit(10)
+                .map(c -> {
+                    int enrolled = c.getEnrolledCount() != null ? c.getEnrolledCount() : 0;
+                    java.math.BigDecimal unitPrice = (Boolean.TRUE.equals(c.getIsFree()) || c.getPrice() == null)
+                            ? java.math.BigDecimal.ZERO
+                            : c.getPrice();
+                    java.math.BigDecimal estRevenue = unitPrice.multiply(java.math.BigDecimal.valueOf(enrolled));
+                    return AdminCourseMetricsResponse.TopCourseItem.builder()
+                            .courseId(c.getCourseId())
+                            .title(c.getTitle())
+                            .instructorId(c.getInstructorId())
+                            .categoryName(categoryMap.getOrDefault(c.getCategoryId(), "Chưa phân loại"))
+                            .enrolledCount(enrolled)
+                            .ratingAvg(c.getRatingAvg() != null ? c.getRatingAvg() : java.math.BigDecimal.ZERO)
+                            .ratingCount(c.getRatingCount() != null ? c.getRatingCount() : 0)
+                            .price(unitPrice)
+                            .isFree(Boolean.TRUE.equals(c.getIsFree()) || unitPrice.compareTo(java.math.BigDecimal.ZERO) == 0)
+                            .estimatedRevenue(estRevenue)
+                            .build();
+                })
+                .toList();
+
+        return AdminCourseMetricsResponse.builder()
+                .totalCourses(totalCourses)
+                .publishedCourses(publishedCourses)
+                .draftCourses(draftCourses)
+                .pendingReviewCourses(pendingReviewCourses)
+                .pendingUpdateCourses(pendingUpdateCourses)
+                .suspendedCourses(suspendedCourses)
+                .rejectedCourses(rejectedCourses)
+                .totalEnrolledCount(totalEnrolledCount)
+                .topCourses(topCourses)
+                .build();
     }
 
     private String generateUniqueSlug(String title) {

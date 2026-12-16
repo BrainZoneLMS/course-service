@@ -44,6 +44,11 @@ public interface CourseDraftRepository extends JpaRepository<CourseDraft, UUID> 
     Page<CourseDraft> findByStatus(DraftStatus status, Pageable pageable);
 
     /**
+     * Đếm số lượng bản nháp theo trạng thái (phục vụ thống kê Admin Dashboard).
+     */
+    long countByStatus(DraftStatus status);
+
+    /**
      * Lấy tất cả bản nháp của một giảng viên sắp xếp theo thời gian tạo mới nhất.
      */
     List<CourseDraft> findByInstructorIdOrderByCreatedAtDesc(UUID instructorId);

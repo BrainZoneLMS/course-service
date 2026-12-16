@@ -38,13 +38,16 @@ public class CoursePublicController {
     public ResponseEntity<Page<CoursePublicSummaryResponse>> exploreCourses(
             @RequestParam(name = "q", required = false) String q,
             @RequestParam(name = "keyword", required = false) String keyword,
+            @RequestParam(name = "search", required = false) String search,
             @RequestParam(name = "categoryId", required = false) UUID categoryId,
             @RequestParam(name = "level", required = false) CourseLevel level,
             @RequestParam(name = "isFree", required = false) Boolean isFree,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
             jakarta.servlet.http.HttpServletRequest request
     ) {
-        String searchKeyword = (q != null && !q.isBlank()) ? q : keyword;
+        String searchKeyword = (q != null && !q.isBlank())
+                ? q
+                : ((keyword != null && !keyword.isBlank()) ? keyword : search);
         log.info("Public explore courses: keyword='{}', categoryId={}, level={}, isFree={}, page={}, size={}",
                 searchKeyword, categoryId, level, isFree, pageable.getPageNumber(), pageable.getPageSize());
 
@@ -75,6 +78,17 @@ public class CoursePublicController {
         Page<CoursePublicSummaryResponse> response = courseService.searchPublicCourses(
                 searchKeyword, categoryId, level, isFree, pageable);
         return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Lấy danh sách từ khóa gợi ý tìm kiếm phổ biến từ các khóa học PUBLISHED.
+     */
+    @GetMapping("/suggested-keywords")
+    public ResponseEntity<List<String>> getSuggestedKeywords(
+            @RequestParam(name = "limit", defaultValue = "5") int limit
+    ) {
+        log.info("Public fetch suggested search keywords, limit={}", limit);
+        return ResponseEntity.ok(courseService.getSuggestedKeywords(limit));
     }
 
     /**

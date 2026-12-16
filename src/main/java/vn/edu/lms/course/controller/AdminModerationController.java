@@ -12,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.lms.course.dto.request.CourseRejectRequest;
 import vn.edu.lms.course.dto.request.CourseSuspendRequest;
+import vn.edu.lms.course.dto.response.AdminCourseMetricsResponse;
 import vn.edu.lms.course.dto.response.CourseDraftDiffResponse;
 import vn.edu.lms.course.dto.response.CourseModerationResponse;
 import vn.edu.lms.course.dto.response.ShadowDraftModerationResponse;
@@ -33,6 +34,18 @@ public class AdminModerationController {
     private final CourseModerationService moderationService;
 
     private static final UUID DEFAULT_ADMIN_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+    /**
+     * Lấy số liệu thống kê khóa học toàn sàn và top khóa học nổi bật cho Admin Dashboard.
+     */
+    @GetMapping("/metrics")
+    public ResponseEntity<AdminCourseMetricsResponse> getAdminCourseMetrics(
+            @RequestHeader(value = "X-User-Roles", required = false) String roles,
+            @RequestHeader(value = "X-User-Role", required = false) String singleRole
+    ) {
+        validateAdminRole(roles, singleRole);
+        return ResponseEntity.ok(moderationService.getAdminCourseMetrics());
+    }
 
     /**
      * API-33: Lấy hàng đợi các khóa học đang chờ duyệt (PENDING_REVIEW).

@@ -95,4 +95,9 @@ public interface CourseService {
      * Lấy danh sách tóm tắt Quiz theo Chapter ID (tổng hợp qua AssessmentClient).
      */
     List<PublicQuizSummaryResponse> getChapterQuizzes(UUID chapterId);
+
+    /**
+     * Lấy danh sách từ khóa gợi ý tìm kiếm phổ biến từ các khóa học đã xuất bản (PUBLISHED).
+     */
+    List<String> getSuggestedKeywords(int limit);
 }
