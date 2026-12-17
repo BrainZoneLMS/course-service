@@ -52,7 +52,7 @@ class CourseOutboxEventHelperTest {
         when(authClientProvider.getIfAvailable()).thenReturn(authClient);
         when(authClient.getUserById(instructorId)).thenReturn(new AuthUserApiResponse(
                 true,
-                new AuthUserApiResponse.AuthUserData(instructorId, "instructor@brainzone.vn", "Nguyễn Văn A", "gv_a")
+                new AuthUserApiResponse.AuthUserData(instructorId, "instructor@brainzone.vn", "Nguyễn Văn A", "gv_a", null)
         ));
 
         helper.emitCourseEvent(courseId, instructorId, "System Design", "COURSE_APPROVED", Map.of("slug", "system-design"));
