@@ -100,4 +100,19 @@ public interface CourseService {
      * Lấy danh sách từ khóa gợi ý tìm kiếm phổ biến từ các khóa học đã xuất bản (PUBLISHED).
      */
     List<String> getSuggestedKeywords(int limit);
+
+    /**
+     * Lấy nội dung bài đọc (readingContent) và danh sách tài liệu đính kèm (attachments) có kiểm soát quyền.
+     */
+    vn.edu.lms.course.dto.course.publicbrowse.PublicLessonContentResponse getPublicLessonContent(
+            String courseIdOrSlug,
+            UUID lessonId,
+            UUID requesterUserId,
+            String requesterRoles
+    );
+
+    /**
+     * Thống kê công khai thực tế từ CSDL cho Trang chủ (HomePage).
+     */
+    vn.edu.lms.course.dto.course.publicbrowse.PublicPlatformStatsResponse getPublicPlatformStats();
 }

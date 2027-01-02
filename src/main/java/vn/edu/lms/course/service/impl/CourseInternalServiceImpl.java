@@ -221,12 +221,9 @@ public class CourseInternalServiceImpl implements CourseInternalService {
     public CourseInternalResponse getCourseMetadata(UUID courseId) {
         log.info("API-45: Fetching course metadata: courseId={}", courseId);
 
-        return courseRepository.findById(courseId)
+        return courseRepository.findByCourseIdAndDeletedAtIsNull(courseId)
                 .map(courseMapper::toCourseInternalResponse)
-                .orElseGet(() -> {
-                    log.warn("Course with id {} not found in database. Returning mock CourseInternalResponse for backward compatibility.", courseId);
-                    return buildMockCourseResponse(courseId);
-                });
+                .orElseThrow(() -> ResourceNotFoundException.course(courseId));
     }
 
     @Override
@@ -235,10 +232,7 @@ public class CourseInternalServiceImpl implements CourseInternalService {
 
         return lessonRepository.findById(lessonId)
                 .map(courseMapper::toLessonInternalResponse)
-                .orElseGet(() -> {
-                    log.warn("Lesson with id {} not found in database. Returning mock LessonInternalResponse for backward compatibility.", lessonId);
-                    return buildMockLessonResponse(lessonId);
-                });
+                .orElseThrow(() -> ResourceNotFoundException.lesson(lessonId));
     }
 
     @Override
@@ -334,39 +328,6 @@ public class CourseInternalServiceImpl implements CourseInternalService {
                 .enrolledCount(course.getEnrolledCount() != null ? course.getEnrolledCount() : 0)
                 .averageRating(course.getRatingAvg() != null ? course.getRatingAvg() : BigDecimal.ZERO)
                 .ratingCount(course.getRatingCount() != null ? course.getRatingCount() : 0)
-                .build();
-    }
-
-    private CourseInternalResponse buildMockCourseResponse(UUID id) {
-        return CourseInternalResponse.builder()
-                .courseId(id)
-                .instructorId(UUID.fromString("00000000-0000-0000-0000-000000000001"))
-                .categoryId(UUID.fromString("00000000-0000-0000-0000-000000000002"))
-                .title("Mock Course " + id)
-                .slug("mock-course-" + id)
-                .price(BigDecimal.ZERO)
-                .isFree(true)
-                .level(CourseLevel.BEGINNER)
-                .learningMode(LearningMode.FREE)
-                .status(CourseStatus.PUBLISHED)
-                .totalChapters(1)
-                .totalLessons(1)
-                .totalDurationSeconds(600)
-                .ratingAvg(BigDecimal.valueOf(5.0))
-                .enrolledCount(10)
-                .build();
-    }
-
-    private LessonInternalResponse buildMockLessonResponse(UUID id) {
-        return LessonInternalResponse.builder()
-                .lessonId(id)
-                .chapterId(UUID.fromString("00000000-0000-0000-0000-000000000003"))
-                .title("Mock Lesson " + id)
-                .lessonType(LessonType.VIDEO)
-                .sortOrder(1)
-                .isFreePreview(false)
-                .videoDurationSeconds(300)
-                .videoStatus(VideoStatus.READY)
                 .build();
     }
 }

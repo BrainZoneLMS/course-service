@@ -12,6 +12,8 @@ import vn.edu.lms.course.domain.enums.CourseLevel;
 import vn.edu.lms.course.dto.course.publicbrowse.CoursePublicDetailResponse;
 import vn.edu.lms.course.dto.course.publicbrowse.CoursePublicSummaryResponse;
 import vn.edu.lms.course.dto.course.publicbrowse.LessonPreviewVideoResponse;
+import vn.edu.lms.course.dto.course.publicbrowse.PublicLessonContentResponse;
+import vn.edu.lms.course.dto.course.publicbrowse.PublicPlatformStatsResponse;
 import vn.edu.lms.course.dto.course.publicbrowse.PublicQuizSummaryResponse;
 import vn.edu.lms.course.service.CourseService;
 
@@ -92,6 +94,15 @@ public class CoursePublicController {
     }
 
     /**
+     * Thống kê công khai thực tế cho Trang chủ (HomePage).
+     */
+    @GetMapping("/public-stats")
+    public ResponseEntity<PublicPlatformStatsResponse> getPublicPlatformStats() {
+        log.info("Public fetch platform stats for HomePage");
+        return ResponseEntity.ok(courseService.getPublicPlatformStats());
+    }
+
+    /**
      * API-08: Lấy chi tiết khóa học công khai theo UUID hoặc SEO slug.
      * Cung cấp đề cương 2 cấp (Chương -> Bài học) và chống rò rỉ học liệu riêng tư.
      */
@@ -112,6 +123,27 @@ public class CoursePublicController {
     ) {
         log.info("Public fetch free preview stream for course: {}, lesson: {}", id, lessonId);
         LessonPreviewVideoResponse response = courseService.getPreviewLessonVideoUrl(id, lessonId);
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Lấy nội dung bài đọc (readingContent) và tài liệu đính kèm (attachments) của bài học.
+     */
+    @GetMapping("/{id}/lessons/{lessonId}/content")
+    public ResponseEntity<PublicLessonContentResponse> getLessonContent(
+            @PathVariable("id") String id,
+            @PathVariable("lessonId") UUID lessonId,
+            @RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
+            @RequestHeader(value = "X-User-Roles", required = false) String userRolesHeader
+    ) {
+        UUID requesterId = null;
+        if (userIdHeader != null && !userIdHeader.isBlank()) {
+            try {
+                requesterId = UUID.fromString(userIdHeader.trim());
+            } catch (IllegalArgumentException ignored) {}
+        }
+        PublicLessonContentResponse response = courseService.getPublicLessonContent(
+                id, lessonId, requesterId, userRolesHeader);
         return ResponseEntity.ok(response);
     }
 

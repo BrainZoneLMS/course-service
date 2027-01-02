@@ -12,6 +12,7 @@ spring:
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
+    virtual-host: ${RABBITMQ_VHOST:/}
     username: ${RABBITMQ_USER:lms_rabbit_admin}
     password: ${RABBITMQ_PASSWORD:lms_rabbit_secure_pass_2026}
   data:
@@ -64,9 +65,14 @@ minio:
 app:
   rabbitmq:
     exchange: ${RABBITMQ_EXCHANGE:lms.events}
+    consumer:
+      enabled: ${RABBITMQ_CONSUMER_ENABLED:true}
+      review-queue: ${RABBITMQ_REVIEW_QUEUE:course.review.events.queue}
+      review-routing-key: ${RABBITMQ_REVIEW_ROUTING_KEY:community.review.posted}
   services:
     auth-url: ${AUTH_SERVICE_URL:http://localhost:8081}
     assessment-url: ${ASSESSMENT_SERVICE_URL:http://localhost:8084}
+    community-url: ${COMMUNITY_SERVICE_URL:http://localhost:8085}
 
 resilience4j:
   circuitbreaker:
