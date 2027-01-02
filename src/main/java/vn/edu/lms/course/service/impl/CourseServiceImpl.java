@@ -62,6 +62,9 @@ public class CourseServiceImpl implements CourseService {
     private final vn.edu.lms.course.client.AssessmentClient assessmentClient;
     private final org.springframework.beans.factory.ObjectProvider<vn.edu.lms.course.client.AuthClient> authClientProvider;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private vn.edu.lms.course.repository.AttachmentRepository attachmentRepository;
+
     @Override
     @Transactional
     public CourseSummaryResponse createCourseDraft(UUID instructorId, CourseCreateRequest request) {
@@ -553,6 +556,147 @@ public class CourseServiceImpl implements CourseService {
                 lesson.getVideoSourceType() != null ? lesson.getVideoSourceType() : VideoSourceType.MINIO,
                 expiresInSeconds,
                 lesson.getVideoDurationSeconds()
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PublicLessonContentResponse getPublicLessonContent(
+            String courseIdOrSlug,
+            UUID lessonId,
+            UUID requesterUserId,
+            String requesterRoles
+    ) {
+        if (courseIdOrSlug == null || courseIdOrSlug.isBlank()) {
+            throw ResourceNotFoundException.course("null");
+        }
+        if (lessonId == null) {
+            throw ResourceNotFoundException.lesson(null);
+        }
+
+        String trimmed = courseIdOrSlug.trim();
+        Optional<Course> courseOpt;
+        try {
+            UUID courseId = UUID.fromString(trimmed);
+            courseOpt = courseRepository.findByCourseIdAndDeletedAtIsNull(courseId);
+        } catch (IllegalArgumentException ex) {
+            courseOpt = courseRepository.findBySlugAndDeletedAtIsNull(trimmed);
+        }
+
+        Course course = courseOpt.orElseThrow(() -> ResourceNotFoundException.course(trimmed));
+
+        boolean isStaff = requesterRoles != null && (
+                requesterRoles.contains("ROLE_ADMIN")
+                        || requesterRoles.contains("ROLE_INSTRUCTOR")
+                        || requesterRoles.contains("ADMIN")
+                        || requesterRoles.contains("INSTRUCTOR")
+        );
+
+        if (course.getStatus() != CourseStatus.PUBLISHED && !isStaff) {
+            throw ResourceNotFoundException.course(trimmed);
+        }
+
+        Lesson lesson = lessonRepository.findById(lessonId)
+                .orElseThrow(() -> ResourceNotFoundException.lesson(lessonId));
+
+        Chapter chapter = chapterRepository.findById(lesson.getChapterId())
+                .orElseThrow(() -> ResourceNotFoundException.lesson(lessonId));
+
+        if (!chapter.getCourseId().equals(course.getCourseId())) {
+            throw ResourceNotFoundException.lesson(lessonId);
+        }
+
+        boolean isFreePreview = Boolean.TRUE.equals(lesson.getIsFreePreview());
+        if (!isFreePreview && !isStaff && requesterUserId == null) {
+            throw new AccessDeniedException(
+                    CourseErrorCode.LESSON_NOT_FREE_PREVIEW,
+                    "Bài học này không hỗ trợ xem trước miễn phí. Vui lòng đăng nhập và ghi danh khóa học."
+            );
+        }
+
+        List<PublicLessonContentResponse.PublicAttachmentItem> attachmentItems = List.of();
+        if (attachmentRepository != null) {
+            attachmentItems = attachmentRepository.findByLessonIdOrderBySortOrderAsc(lessonId).stream()
+                    .map(att -> {
+                        String url = att.getStoragePath();
+                        if (url != null && !url.isBlank() && !url.startsWith("http://") && !url.startsWith("https://")) {
+                            try {
+                                url = minioStorageService.generateAttachmentDownloadUrl(url);
+                            } catch (Exception ex) {
+                                log.warn("Could not generate presigned attachment URL for {}: {}", att.getStoragePath(), ex.getMessage());
+                            }
+                        }
+                        return new PublicLessonContentResponse.PublicAttachmentItem(
+                                att.getAttachmentId(),
+                                att.getFileName(),
+                                att.getFileType(),
+                                att.getFileSizeBytes(),
+                                url
+                        );
+                    })
+                    .toList();
+        }
+
+        int durationSeconds = lesson.getLessonType() == LessonType.VIDEO
+                ? (lesson.getVideoDurationSeconds() != null ? lesson.getVideoDurationSeconds() : 0)
+                : (lesson.getReadingEstimatedMinutes() != null ? lesson.getReadingEstimatedMinutes() * 60 : 0);
+
+        return new PublicLessonContentResponse(
+                lesson.getLessonId(),
+                course.getCourseId(),
+                lesson.getTitle(),
+                lesson.getLessonType(),
+                isFreePreview,
+                durationSeconds,
+                lesson.getReadingEstimatedMinutes(),
+                lesson.getReadingContent(),
+                attachmentItems
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PublicPlatformStatsResponse getPublicPlatformStats() {
+        List<Course> published = courseRepository.findByStatusAndDeletedAtIsNull(CourseStatus.PUBLISHED);
+        long publishedCourses = published.size();
+        long totalLessons = published.stream()
+                .mapToLong(c -> c.getTotalLessons() != null ? c.getTotalLessons() : 0L)
+                .sum();
+        long totalChapters = published.stream()
+                .mapToLong(c -> c.getTotalChapters() != null ? c.getTotalChapters() : 0L)
+                .sum();
+        long totalEnrollments = published.stream()
+                .mapToLong(c -> c.getEnrolledCount() != null ? c.getEnrolledCount() : 0L)
+                .sum();
+        long totalReviews = published.stream()
+                .mapToLong(c -> c.getRatingCount() != null ? c.getRatingCount() : 0L)
+                .sum();
+
+        java.math.BigDecimal averageRating = java.math.BigDecimal.ZERO;
+        if (totalReviews > 0) {
+            java.math.BigDecimal weightedSum = published.stream()
+                    .filter(c -> c.getRatingAvg() != null && c.getRatingCount() != null && c.getRatingCount() > 0)
+                    .map(c -> c.getRatingAvg().multiply(java.math.BigDecimal.valueOf(c.getRatingCount())))
+                    .reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+            averageRating = weightedSum.divide(java.math.BigDecimal.valueOf(totalReviews), 1, java.math.RoundingMode.HALF_UP);
+        }
+
+        Page<CoursePublicSummaryResponse> topPage = searchPublicCourses(
+                null,
+                null,
+                null,
+                null,
+                PageRequest.of(0, 3, Sort.by(Sort.Direction.DESC, "enrolledCount").and(Sort.by(Sort.Direction.DESC, "createdAt")))
+        );
+
+        return new PublicPlatformStatsResponse(
+                publishedCourses,
+                totalLessons,
+                totalChapters,
+                totalEnrollments,
+                averageRating,
+                totalReviews,
+                topPage.getContent()
         );
     }
 

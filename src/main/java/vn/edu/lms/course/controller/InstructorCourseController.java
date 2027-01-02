@@ -16,6 +16,7 @@ import vn.edu.lms.course.dto.instructor.CourseDraftResponse;
 import vn.edu.lms.course.dto.instructor.CourseDraftSubmitReviewRequest;
 import vn.edu.lms.course.dto.instructor.CourseDraftUpdateRequest;
 import vn.edu.lms.course.dto.instructor.course.*;
+import vn.edu.lms.course.exception.AccessDeniedException;
 import vn.edu.lms.course.security.aop.CheckCourseOwnership;
 import vn.edu.lms.course.security.aop.CheckCourseOwnership.ResourceType;
 import vn.edu.lms.course.service.CourseDraftService;
@@ -38,8 +39,10 @@ public class InstructorCourseController {
     @PostMapping
     public ResponseEntity<CourseSummaryResponse> createCourse(
             @RequestHeader("X-User-Id") UUID instructorId,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles,
             @Valid @RequestBody CourseCreateRequest request
     ) {
+        validateInstructorRole(roles);
         log.info("Instructor {} creating course: {}", instructorId, request.title());
         CourseSummaryResponse response = courseService.createCourseDraft(instructorId, request);
         URI location = URI.create("/api/v1/instructor/courses/" + response.courseId());
@@ -50,12 +53,21 @@ public class InstructorCourseController {
     @GetMapping
     public ResponseEntity<Page<CourseSummaryResponse>> getCourses(
             @RequestHeader("X-User-Id") UUID instructorId,
+            @RequestHeader(value = "X-User-Roles", required = false) String roles,
             @RequestParam(required = false) CourseStatus status,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
     ) {
+        validateInstructorRole(roles);
         log.info("Instructor {} listing courses, status filter: {}", instructorId, status);
         Page<CourseSummaryResponse> response = courseService.getInstructorCourses(instructorId, status, pageable);
         return ResponseEntity.ok(response);
+    }
+
+    private void validateInstructorRole(String roles) {
+        if (roles == null || (!roles.contains("ROLE_INSTRUCTOR") && !roles.contains("ROLE_ADMIN"))) {
+            log.warn("Access denied: Caller does not possess ROLE_INSTRUCTOR. Given roles: {}", roles);
+            throw new AccessDeniedException("Yêu cầu quyền ROLE_INSTRUCTOR để thực hiện thao tác quản trị khóa học.");
+        }
     }
 
     // GET /api/v1/instructor/courses/{id} (API-12)

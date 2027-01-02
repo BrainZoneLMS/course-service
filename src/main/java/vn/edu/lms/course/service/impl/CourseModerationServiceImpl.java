@@ -348,7 +348,7 @@ public class CourseModerationServiceImpl implements CourseModerationService {
                         lesson.setIsFreePreview(lSnap.getIsFreePreview() != null ? lSnap.getIsFreePreview() : false);
                         lesson.setVideoSourceType(lSnap.getVideoSourceType());
                         lesson.setVideoUrl(lSnap.getVideoUrl());
-                        lesson.setVideoDurationSeconds(lSnap.getVideoDurationSeconds());
+                        lesson.setVideoDurationSeconds(lSnap.getVideoDurationSeconds() != null ? lSnap.getVideoDurationSeconds() : 0);
                         lesson.setVideoStatus(lSnap.getVideoStatus());
                         lesson.setReadingContent(lSnap.getReadingContent());
                         lesson.setReadingEstimatedMinutes(lSnap.getReadingEstimatedMinutes());
@@ -364,7 +364,7 @@ public class CourseModerationServiceImpl implements CourseModerationService {
                                 .isFreePreview(lSnap.getIsFreePreview() != null ? lSnap.getIsFreePreview() : false)
                                 .videoSourceType(lSnap.getVideoSourceType())
                                 .videoUrl(lSnap.getVideoUrl())
-                                .videoDurationSeconds(lSnap.getVideoDurationSeconds())
+                                .videoDurationSeconds(lSnap.getVideoDurationSeconds() != null ? lSnap.getVideoDurationSeconds() : 0)
                                 .videoStatus(lSnap.getVideoStatus())
                                 .readingContent(lSnap.getReadingContent())
                                 .readingEstimatedMinutes(lSnap.getReadingEstimatedMinutes())

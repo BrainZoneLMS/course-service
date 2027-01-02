@@ -64,22 +64,14 @@ class CourseInternalControllerTest {
     // =========================================================================
 
     @Test
-    @DisplayName("GET /internal/courses/{id} - Khi ID chưa có trong DB thì fallback trả về Mock DTO hợp lệ, HTTP 200 OK (không bị 404)")
-    void getCourseById_WhenNotExists_ReturnsMockDtoWithHttp200() throws Exception {
+    @DisplayName("GET /internal/courses/{id} - Khi ID chưa có trong DB thì trả về 404 COURSE_NOT_FOUND (không trả Mock DTO)")
+    void getCourseById_WhenNotExists_Returns404CourseNotFound() throws Exception {
         UUID randomCourseId = UUID.randomUUID();
 
         mockMvc.perform(get("/internal/courses/{id}", randomCourseId)
                         .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.courseId").value(randomCourseId.toString()))
-                .andExpect(jsonPath("$.title").value(startsWith("Mock Course ")))
-                .andExpect(jsonPath("$.slug").value(startsWith("mock-course-")))
-                .andExpect(jsonPath("$.status").value(CourseStatus.PUBLISHED.name()))
-                .andExpect(jsonPath("$.learningMode").value(LearningMode.FREE.name()))
-                .andExpect(jsonPath("$.isFree").value(true))
-                .andExpect(jsonPath("$.totalChapters").value(1))
-                .andExpect(jsonPath("$.totalLessons").value(1))
-                .andExpect(jsonPath("$.totalDurationSeconds").value(600));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.COURSE_NOT_FOUND));
     }
 
     @Test
@@ -131,20 +123,14 @@ class CourseInternalControllerTest {
     // =========================================================================
 
     @Test
-    @DisplayName("GET /internal/lessons/{id} - Khi ID chưa có trong DB thì fallback trả về Mock DTO hợp lệ, HTTP 200 OK (không bị 404)")
-    void getLessonById_WhenNotExists_ReturnsMockDtoWithHttp200() throws Exception {
+    @DisplayName("GET /internal/lessons/{id} - Khi ID chưa có trong DB thì trả về 404 LESSON_NOT_FOUND (không trả Mock DTO)")
+    void getLessonById_WhenNotExists_Returns404LessonNotFound() throws Exception {
         UUID randomLessonId = UUID.randomUUID();
 
         mockMvc.perform(get("/internal/lessons/{id}", randomLessonId)
                         .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.lessonId").value(randomLessonId.toString()))
-                .andExpect(jsonPath("$.title").value(startsWith("Mock Lesson ")))
-                .andExpect(jsonPath("$.lessonType").value(LessonType.VIDEO.name()))
-                .andExpect(jsonPath("$.videoStatus").value(VideoStatus.READY.name()))
-                .andExpect(jsonPath("$.sortOrder").value(1))
-                .andExpect(jsonPath("$.isFreePreview").value(false))
-                .andExpect(jsonPath("$.videoDurationSeconds").value(300));
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.errorCode").value(CourseErrorCode.LESSON_NOT_FOUND));
     }
 
     @Test
